@@ -5,7 +5,17 @@ include(${CMAKE_CURRENT_LIST_DIR}/ShaderRemainderAssignment.cmake)
 # Ordinary division, including nonzero numerators divided by zero, is unchanged.
 patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
     [=[            if ((m_version == Version_110 || m_version == Version_120 || m_version == Version_100_ES) && binaryExpression->binaryOp == HLSLBinaryOp_Mod) {]=]
-    [=[            if (binaryExpression->binaryOp == HLSLBinaryOp_Div &&
+    [=[            // GLSL supports matrix/scalar division directly. Promoting the
+            // divisor to a matrix would introduce zeros off its diagonal.
+            if ((binaryExpression->binaryOp == HLSLBinaryOp_Div ||
+                 binaryExpression->binaryOp == HLSLBinaryOp_DivAssign) &&
+                IsMatrixType(binaryExpression->expression1->expressionType.baseType) &&
+                IsScalarType(binaryExpression->expression2->expressionType))
+            {
+                dstType2 = &kFloatType;
+            }
+
+            if (binaryExpression->binaryOp == HLSLBinaryOp_Div &&
                 binaryExpression->expressionType.baseType >= HLSLBaseType_Float &&
                 binaryExpression->expressionType.baseType <= HLSLBaseType_Float4) {
                 m_writer.Write("milkdrop_divide(");
