@@ -350,8 +350,8 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerPixelMesh.c
     // the bTexWrap sampler here.]=]
 )
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
-    [=[MilkdropStaticShaders::Get()->GetPresetWarpVertexShader(),]=]
-    [=[milkdrop::CompatibleWarpVertexShader(MilkdropStaticShaders::Get()->GetPresetWarpVertexShader()),]=]
+    [=[? MilkdropStaticShaders::Get()->GetPresetWarpVertexShader()]=]
+    [=[? milkdrop::CompatibleWarpVertexShader(MilkdropStaticShaders::Get()->GetPresetWarpVertexShader())]=]
 )
 
 # Decode packed legacy decay only in the fixed-function warp. Each preset keeps

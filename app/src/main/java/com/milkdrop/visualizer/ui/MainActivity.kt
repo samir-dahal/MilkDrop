@@ -60,6 +60,7 @@ import com.milkdrop.visualizer.presets.PresetListCache
 import com.milkdrop.visualizer.presets.PresetPaths
 import com.milkdrop.visualizer.presets.PresetRatings
 import com.milkdrop.visualizer.presets.PresetRatingsStore
+import com.milkdrop.visualizer.render.MilkDropRenderer.FingerTouch
 import com.milkdrop.visualizer.render.MilkDropRenderer.MeshSize
 import com.milkdrop.visualizer.render.MilkDropRenderer.Navigation
 import com.milkdrop.visualizer.render.MilkDropSurfaceView
@@ -358,6 +359,7 @@ class MainActivity : AppCompatActivity() {
         binding.switchPresetNameDuringTransitions.isChecked = settings.showPresetNameDuringTransitions
         binding.switchSwipeGestures.isChecked = settings.swipeGesturesEnabled
         binding.switchScreenDependentRendering.isChecked = settings.screenDependentRendering
+        binding.switchFingerDrawing.isChecked = settings.fingerDrawingEnabled
         configureTimingSpinner(binding.spinnerPresetDuration, R.array.preset_duration_options, presetDurationIndex)
         configureTimingSpinner(binding.spinnerAdditionalRandom, R.array.additional_random_options, additionalRandomIndex)
         configureTimingSpinner(binding.spinnerTransitionTime, R.array.transition_time_options, transitionTimeIndex)
@@ -648,6 +650,7 @@ class MainActivity : AppCompatActivity() {
             resumeAudioAfterReceiver = true
             castingController?.pause()
             releasePlaybackAudioSession()
+            surfaceView.milkDropRenderer.fingerTouches = emptyList()
             surfaceView.onPause()
             binding.settingsSheet.isVisible = false
             binding.playlistPanel.isVisible = false
@@ -858,6 +861,35 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    private fun updateFingerDrawing(view: View, event: MotionEvent) {
+        val renderer = surfaceView.milkDropRenderer
+        if (!settings.fingerDrawingEnabled || binding.settingsSheet.isVisible || binding.playlistPanel.isVisible ||
+            view.width <= 0 || view.height <= 0
+        ) {
+            renderer.fingerTouches = emptyList()
+            return
+        }
+
+        val liftedIndex = when (event.actionMasked) {
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                renderer.fingerTouches = emptyList()
+                return
+            }
+            MotionEvent.ACTION_POINTER_UP -> event.actionIndex
+            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> -1
+            else -> return
+        }
+
+        renderer.fingerTouches = (0 until event.pointerCount).mapNotNull { index ->
+            if (index == liftedIndex || event.getToolType(index) != MotionEvent.TOOL_TYPE_FINGER) return@mapNotNull null
+            val x = event.getX(index) / view.width
+            val y = 1f - event.getY(index) / view.height
+            if (x !in 0f..1f || y !in 0f..1f) return@mapNotNull null
+            FingerTouch(event.getPointerId(index), x, y, event.getSize(index).coerceIn(0f, 1f),
+                event.getPressure(index).coerceIn(0f, 1f))
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         if (graphicsBlocked) return
@@ -873,6 +905,7 @@ class MainActivity : AppCompatActivity() {
         }
         activeTouchPointer = -1
         surfaceView.milkDropRenderer.clearPointer()
+        surfaceView.milkDropRenderer.fingerTouches = emptyList()
         surfaceView.onPause()
     }
 
@@ -922,7 +955,11 @@ class MainActivity : AppCompatActivity() {
             target.isSoundEffectsEnabled = false
             if (target !== surfaceView) target.setOnClickListener { surfaceView.performClick() }
             target.setOnTouchListener(VisualizationTouchListener(this,
-                canSwipe = { settings.swipeGesturesEnabled && !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible },
+                canSwipe = {
+                    settings.swipeGesturesEnabled && !(target === surfaceView && settings.fingerDrawingEnabled) &&
+                        !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible
+                },
+                onFingerTouch = if (target === surfaceView) ::updateFingerDrawing else null,
                 onSwipe = { swipe ->
                     when (swipe) {
                         VisualizationTouchListener.Swipe.LEFT -> surfaceView.milkDropRenderer.requestNavigation(Navigation.Next)
@@ -1004,7 +1041,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         listOf(binding.switchAutoAdvance, binding.switchBeatCuts, binding.switchPresetNameDuringTransitions,
-            binding.switchScreenDependentRendering, binding.switchStereoInternalAudio, binding.switchSwipeGestures, binding.resetAudioSensitivity,
+            binding.switchScreenDependentRendering, binding.switchFingerDrawing, binding.switchStereoInternalAudio,
+            binding.switchSwipeGestures, binding.resetAudioSensitivity,
             binding.sliderMeshSizeX, binding.sliderMeshSizeY, binding.inputMeshSizeX, binding.inputMeshSizeY,
             binding.sliderAudioSensitivity, binding.sliderFftShaderScaling, binding.sliderFftShaderNoiseFloor).forEach {
             it.setBackgroundResource(R.drawable.remote_focus_background)
@@ -1033,6 +1071,11 @@ class MainActivity : AppCompatActivity() {
             if (updatingControls) return@setOnCheckedChangeListener
             settings.screenDependentRendering = checked
             surfaceView.milkDropRenderer.screenDependentRendering = checked
+        }
+        binding.switchFingerDrawing.setOnCheckedChangeListener { _, checked ->
+            if (updatingControls) return@setOnCheckedChangeListener
+            settings.fingerDrawingEnabled = checked
+            if (!checked) surfaceView.milkDropRenderer.fingerTouches = emptyList()
         }
         binding.switchAutoAdvance.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener

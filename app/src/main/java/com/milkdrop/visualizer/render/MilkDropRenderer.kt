@@ -144,6 +144,12 @@ class MilkDropRenderer(
         ProjectMBridge.nativeSetPointer(handle, state.x, state.y, state.down, state.pressed)
     }
 
+    internal data class FingerTouch(val id: Int, val x: Float, val y: Float, val size: Float, val pressure: Float)
+
+    // The UI thread publishes each active set. projectM consumes the set once per rendered frame.
+    @Volatile
+    internal var fingerTouches: List<FingerTouch> = emptyList()
+
     private var appliedShuffle: Boolean? = null
     private var appliedAutoAdvance: Boolean? = null
     private var appliedInstantTransitions: Boolean? = null
@@ -299,6 +305,9 @@ class MilkDropRenderer(
         applyPointer()
         applyPendingState()
         reportFrameRate(frameStartNanos)
+        for (finger in fingerTouches) {
+            ProjectMBridge.nativeAddTouch(handle, finger.id, finger.x, finger.y, finger.size, finger.pressure)
+        }
         ProjectMBridge.nativeRenderFrame(handle)
         visualOutput?.draw(viewportWidth, viewportHeight)
         reportPresetChange()

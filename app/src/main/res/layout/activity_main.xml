@@ -278,6 +278,15 @@
                     android:textColor="@color/overlay_content"
                     android:textSize="16sp" />
 
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchFingerDrawing"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/setting_finger_drawing"
+                    android:textColor="@color/overlay_content"
+                    android:textSize="16sp" />
+
                 <TextView
                     style="@style/SettingLabel"
                     android:labelFor="@id/spinnerPresetDuration"

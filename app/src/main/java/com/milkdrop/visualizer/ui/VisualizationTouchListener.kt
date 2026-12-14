@@ -14,6 +14,7 @@ internal class VisualizationTouchListener(
     context: Context,
     private val canSwipe: () -> Boolean,
     private val onSwipe: (Swipe) -> Unit,
+    private val onFingerTouch: ((View, MotionEvent) -> Unit)? = null,
 ) : View.OnTouchListener {
     enum class Swipe { LEFT, RIGHT, UP, DOWN }
 
@@ -38,6 +39,8 @@ internal class VisualizationTouchListener(
             !(Build.VERSION.SDK_INT >= 23 && event.actionButton == MotionEvent.BUTTON_PRIMARY) &&
             event.buttonState and MotionEvent.BUTTON_PRIMARY == 0
         ) return false
+
+        if (isTouch) onFingerTouch?.invoke(view, event)
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {

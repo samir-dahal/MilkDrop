@@ -268,9 +268,9 @@ GLuint Shader::CompileShader(]=]
         }
     }
 #endif]=]
-    [=[glDeleteShader(shader);]=]
-    [=[glDeleteShader(shader);
-    LogFailedShaderLines(shaderSourceCStr, message.data());]=]
+    [=[    std::string compileError =]=]
+    [=[    LogFailedShaderLines(shaderSourceCStr, message.data());
+    std::string compileError =]=]
     [=[#include "Shader.hpp"]=]
     [=[#include "Shader.hpp"
 #include <android/log.h>

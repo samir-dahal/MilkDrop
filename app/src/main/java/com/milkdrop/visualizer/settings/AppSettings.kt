@@ -58,6 +58,10 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SCREEN_DEPENDENT_RENDERING, false)
         set(value) = prefs.edit().putBoolean(KEY_SCREEN_DEPENDENT_RENDERING, value).apply()
 
+    var fingerDrawingEnabled: Boolean
+        get() = prefs.getBoolean(KEY_FINGER_DRAWING, false)
+        set(value) = prefs.edit().putBoolean(KEY_FINGER_DRAWING, value).apply()
+
     var qualityIndex: Int
         get() {
             if (!prefs.contains(KEY_QUALITY_INDEX)) return QUALITY_AUTO
@@ -156,6 +160,7 @@ class AppSettings(context: Context) {
         const val KEY_FFT_SCALING = "fft_shader_scaling"
         const val KEY_FFT_NOISE_FLOOR = "fft_shader_noise_floor"
         const val KEY_SCREEN_DEPENDENT_RENDERING = "screen_dependent_rendering"
+        const val KEY_FINGER_DRAWING = "finger_drawing"
         const val KEY_AUDIO_SOURCE_INTERNAL = "audio_source_internal"
         const val KEY_AUDIO_INPUT = "audio_input"
         const val KEY_LAST_PRESET_PATH = "last_preset_path"

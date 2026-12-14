@@ -110,6 +110,7 @@
     <string name="mesh_size_y_accessibility">Mesh size Y, 8 to 300</string>
     <string name="mesh_size_description">Controls warp detail independently of Quality. Higher values improve curved and detailed warps but use more CPU time.</string>
     <string name="setting_screen_dependent_rendering">Screen-Dependent Render Mode</string>
+    <string name="setting_finger_drawing">Multi-Touch Finger Drawing</string>
     <string name="quality_auto">Auto</string>
     <string name="quality_ultra_low">Ultra low</string>
     <string-array name="quality_options">
