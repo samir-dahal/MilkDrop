@@ -58,8 +58,12 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomWaveform
         for (int sample = 0; sample < sampleCount; ++sample)]=]
 )
 
-# HLSL promotes the two branches of a conditional before assigning its result.
+# Parse nested conditionals inside either branch, then promote their result type.
 patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
+    [=[            if (!ParseBinaryExpression(_conditionalOpPriority, expression1) || !Expect(':') || !ParseBinaryExpression(_conditionalOpPriority, expression2))]=]
+    [=[            // A conditional in the false branch binds to that branch.
+            if (!ParseBinaryExpression(0, expression1) || !Expect(':') ||
+                !ParseBinaryExpression(0, expression2))]=]
     [=[            conditionalExpression->expressionType  = expression1->expressionType;]=]
     [=[            conditionalExpression->expressionType = expression1->expressionType;
             HLSLType promoted;
