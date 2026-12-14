@@ -2,8 +2,33 @@ include(${CMAKE_CURRENT_LIST_DIR}/ShaderRemainderAssignment.cmake)
 
 # Disabled effects in legacy presets can divide a zero strength by a zero
 # distance. Keep that contribution zero instead of poisoning the whole frame.
-# Ordinary division, including nonzero numerators divided by zero, is unchanged.
+# The legacy Direct3D compiler cancels repeated uniform components in ratios
+# and products. Preserve zero-strength division elsewhere.
 patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
+    [=[void GLSLGenerator::OutputExpression(HLSLExpression* expression, const HLSLType* dstType)]=]
+    [=[static bool IsSameUniformComponent(HLSLTree& tree, const HLSLExpression* lhs,
+                                   const HLSLExpression* rhs)
+{
+    if (lhs->nodeType != HLSLNodeType_MemberAccess || rhs->nodeType != HLSLNodeType_MemberAccess)
+        return false;
+
+    const auto* left = static_cast<const HLSLMemberAccess*>(lhs);
+    const auto* right = static_cast<const HLSLMemberAccess*>(rhs);
+    if (!left->swizzle || !right->swizzle || strcmp(left->field, right->field) != 0 ||
+        left->object->nodeType != HLSLNodeType_IdentifierExpression ||
+        right->object->nodeType != HLSLNodeType_IdentifierExpression)
+        return false;
+
+    const auto* leftObject = static_cast<const HLSLIdentifierExpression*>(left->object);
+    const auto* rightObject = static_cast<const HLSLIdentifierExpression*>(right->object);
+    if (!leftObject->global || !rightObject->global || strcmp(leftObject->name, rightObject->name) != 0)
+        return false;
+
+    const auto* declaration = tree.FindGlobalDeclaration(leftObject->name);
+    return declaration && (declaration->type.flags & HLSLTypeFlag_Uniform);
+}
+
+void GLSLGenerator::OutputExpression(HLSLExpression* expression, const HLSLType* dstType)]=]
     [=[            if ((m_version == Version_110 || m_version == Version_120 || m_version == Version_100_ES) && binaryExpression->binaryOp == HLSLBinaryOp_Mod) {]=]
     [=[            // GLSL supports matrix/scalar division directly. Promoting the
             // divisor to a matrix would introduce zeros off its diagonal.
@@ -18,14 +43,46 @@ patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
             if (binaryExpression->binaryOp == HLSLBinaryOp_Div &&
                 binaryExpression->expressionType.baseType >= HLSLBaseType_Float &&
                 binaryExpression->expressionType.baseType <= HLSLBaseType_Float4) {
-                m_writer.Write("milkdrop_divide(");
-                OutputExpression(binaryExpression->expression1, &binaryExpression->expressionType);
-                m_writer.Write(", ");
-                OutputExpression(binaryExpression->expression2, &binaryExpression->expressionType);
-                m_writer.Write(")");
+                const auto type = binaryExpression->expressionType.baseType;
+                auto* numerator = binaryExpression->expression1;
+                auto* divisor = binaryExpression->expression2;
+                HLSLExpression* remainingFactor = nullptr;
+                if (type == HLSLBaseType_Float && numerator->nodeType == HLSLNodeType_BinaryExpression)
+                {
+                    auto* product = static_cast<HLSLBinaryExpression*>(numerator);
+                    if (product->binaryOp == HLSLBinaryOp_Mul)
+                    {
+                        if (IsSameUniformComponent(*m_tree, product->expression2, divisor))
+                            remainingFactor = product->expression1;
+                        else if (IsSameUniformComponent(*m_tree, product->expression1, divisor))
+                            remainingFactor = product->expression2;
+                    }
+                }
+
+                if (remainingFactor)
+                {
+                    OutputExpression(remainingFactor, &binaryExpression->expressionType);
+                }
+                else if (type == HLSLBaseType_Float && IsSameUniformComponent(*m_tree, numerator, divisor))
+                {
+                    m_writer.Write("1.0");
+                }
+                else
+                {
+                    m_writer.Write("milkdrop_divide(");
+                    OutputExpression(binaryExpression->expression1, &binaryExpression->expressionType);
+                    m_writer.Write(", ");
+                    OutputExpression(binaryExpression->expression2, &binaryExpression->expressionType);
+                    m_writer.Write(")");
+                }
             } else if ((m_version == Version_110 || m_version == Version_120 || m_version == Version_100_ES) && binaryExpression->binaryOp == HLSLBinaryOp_Mod) {]=]
     [=[    // Output the special function used to access rows in a matrix.]=]
-    [=[    m_writer.WriteLine(0, "float milkdrop_divide(float x, float y) { return x == 0.0 && y == 0.0 ? 0.0 : x / y; }");
+    [=[    // Equal finite inputs must yield an exact one before frac() can wrap
+    // a rounded quotient across an integer boundary.
+    m_writer.WriteLine(0, "float milkdrop_divide(float x, float y) {");
+    m_writer.WriteLine(1, "if (x == y && !isinf(x)) return x == 0.0 ? 0.0 : 1.0;");
+    m_writer.WriteLine(1, "return x / y;");
+    m_writer.WriteLine(0, "}");
     for (int n = 2; n <= 4; ++n) {
         const std::string type = "vec" + std::to_string(n);
         std::string body = type + " milkdrop_divide(" + type + " x, " + type + " y) { return " + type + "(";
