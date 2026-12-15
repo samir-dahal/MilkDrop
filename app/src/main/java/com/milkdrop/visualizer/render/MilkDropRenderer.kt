@@ -27,6 +27,7 @@ import javax.microedition.khronos.opengles.GL10
  */
 class MilkDropRenderer(
     private val texturesDir: File,
+    private val transitionsDir: File,
     private val performanceHints: RenderPerformanceHints,
 ) : GLSurfaceView.Renderer {
 
@@ -164,10 +165,15 @@ class MilkDropRenderer(
 
     private val pendingNavigation = AtomicReference<Navigation?>(null)
     private val pendingTextureRefresh = AtomicBoolean(false)
+    private val pendingTransitionRefresh = AtomicBoolean(false)
 
     /** Apply on the GL thread before loading presets after storage setup or permission changes. */
     fun refreshTextureSearchPaths() {
         pendingTextureRefresh.set(true)
+    }
+
+    fun refreshCustomTransitions() {
+        pendingTransitionRefresh.set(true)
     }
 
     /**
@@ -257,6 +263,7 @@ class MilkDropRenderer(
         GpuDriverThreads.pinToFastCores()
         performanceHints.onRenderThreadStarted()
         ProjectMBridge.nativeSetTextureSearchPaths(handle, arrayOf(texturesDir.absolutePath))
+        ProjectMBridge.nativeSetCustomTransitionDirectory(handle, transitionsDir.absolutePath)
         // projectM's own minimum (20 s) is longer than typical preset durations, so beat cuts
         // would never happen before the timed switch.
         ProjectMBridge.nativeSetHardCutDuration(handle, BEAT_CUT_MIN_SECONDS)
@@ -351,6 +358,10 @@ class MilkDropRenderer(
 
         if (pendingTextureRefresh.getAndSet(false)) {
             ProjectMBridge.nativeSetTextureSearchPaths(currentHandle, arrayOf(texturesDir.absolutePath))
+        }
+
+        if (pendingTransitionRefresh.getAndSet(false)) {
+            ProjectMBridge.nativeSetCustomTransitionDirectory(currentHandle, transitionsDir.absolutePath)
         }
 
         val scaling = fftShaderScaling

@@ -20,6 +20,7 @@
 
 #include "projectm/ShaderAudioApi.hpp"
 #include "projectm/ShaderInputs.hpp"
+#include "projectm/CustomTransitionApi.hpp"
 
 namespace {
 
@@ -187,6 +188,15 @@ Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeSetTextureSearchPaths(
         env->ReleaseStringUTFChars(jstrings[i], cstrings[i]);
         env->DeleteLocalRef(jstrings[i]);
     }
+}
+
+JNIEXPORT void JNICALL
+Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeSetCustomTransitionDirectory(
+        JNIEnv* env, jobject, jlong handlePtr, jstring directory) {
+    const char* path = env->GetStringUTFChars(directory, nullptr);
+    if (!path) return;
+    SafeCall([&] { milkdrop_set_custom_transition_directory(AsHandle(handlePtr)->projectM, path); });
+    env->ReleaseStringUTFChars(directory, path);
 }
 
 JNIEXPORT void JNICALL

@@ -26,6 +26,7 @@ object ProjectMBridge {
     external fun nativeAddTouch(handle: Long, id: Int, x: Float, y: Float, size: Float, pressure: Float)
     external fun nativeRenderFrame(handle: Long)
     external fun nativeSetTextureSearchPaths(handle: Long, paths: Array<String>)
+    external fun nativeSetCustomTransitionDirectory(handle: Long, directory: String)
     external fun nativeSetPresetDuration(handle: Long, seconds: Double)
     external fun nativeSetAdditionalRandomTime(handle: Long, seconds: Double)
     external fun nativeSetHardCutEnabled(handle: Long, enabled: Boolean)

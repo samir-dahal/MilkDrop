@@ -19,6 +19,9 @@ object PresetPaths {
     val texturesDir: File
         get() = library.texturesDir
 
+    val transitionsDir: File
+        get() = library.transitionsDir
+
     val favouritesFile: File
         get() = library.favouritesFile
 

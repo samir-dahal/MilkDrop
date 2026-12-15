@@ -7,11 +7,12 @@ import java.io.IOException
 class PresetLibrary(rootDir: File) {
     val presetsDir = File(rootDir, "presets")
     val texturesDir = File(rootDir, "textures")
+    val transitionsDir = File(rootDir, "transitions")
     val favouritesFile = File(rootDir, "favourites.txt")
     val hiddenFile = File(rootDir, "hidden.txt")
 
     fun ensureDirsExist() {
-        for (dir in listOf(presetsDir, texturesDir)) {
+        for (dir in listOf(presetsDir, texturesDir, transitionsDir)) {
             if (!dir.isDirectory && !dir.mkdirs() && !dir.isDirectory) {
                 throw IOException("Unable to create directory: ${dir.path}")
             }

@@ -10,11 +10,12 @@ import java.util.concurrent.TimeUnit
 class MilkDropSurfaceView(
     context: Context,
     texturesDir: File,
+    transitionsDir: File,
 ) : GLSurfaceView(context) {
 
     private val performanceHints = RenderPerformanceHints(context)
 
-    val milkDropRenderer = MilkDropRenderer(texturesDir, performanceHints)
+    val milkDropRenderer = MilkDropRenderer(texturesDir, transitionsDir, performanceHints)
 
     /** 0 means uncapped (render on every vsync). */
     var targetFps: Int = 0

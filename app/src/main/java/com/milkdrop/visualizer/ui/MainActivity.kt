@@ -282,7 +282,7 @@ class MainActivity : AppCompatActivity() {
         qualityIndex = settings.qualityIndex
         restoreControlStates()
 
-        surfaceView = MilkDropSurfaceView(this, PresetPaths.texturesDir)
+        surfaceView = MilkDropSurfaceView(this, PresetPaths.texturesDir, PresetPaths.transitionsDir)
         surfaceView.milkDropRenderer.onInitializationFailed = {
             runOnUiThread {
                 visualizationFailed = true
@@ -503,7 +503,10 @@ class MainActivity : AppCompatActivity() {
         Thread({
             try {
                 PresetPaths.ensureDirsExist()
-                publish { renderer.refreshTextureSearchPaths() }
+                publish {
+                    renderer.refreshTextureSearchPaths()
+                    renderer.refreshCustomTransitions()
+                }
                 val cached = cache.read()
                 if (cached.isNotEmpty()) {
                     publish { setAllPresets(cached) }
@@ -795,6 +798,7 @@ class MainActivity : AppCompatActivity() {
             updateFavouriteButton()
             loadPresetsInBackground()
         }
+        if (storageAccess) surfaceView.milkDropRenderer.refreshCustomTransitions()
         hadStorageAccess = storageAccess
     }
 

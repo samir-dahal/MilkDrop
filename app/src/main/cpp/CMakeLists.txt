@@ -380,6 +380,8 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/FeedbackResize.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/ShapeBatching.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/BetaPresetFeatures.cmake)
 
+include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/CustomTransitions.cmake)
+
 find_library(log-lib log)
 target_link_libraries(projectM PRIVATE ${log-lib})
 

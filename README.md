@@ -91,13 +91,15 @@ storage and reuses existing folders and their contents:
   the Crop", "Milkdrop2", "Classic projectM"). Subfolders are scanned recursively.
 - `/storage/emulated/0/MilkDropApp/textures/` — drop the Milkdrop base texture pack here, since
   many presets reference shared textures by name.
+- `/storage/emulated/0/MilkDropApp/transitions/` — copy BeatDrop `.bdtrans` files here to add
+  them to the random selection alongside the built-in effects. See [Custom preset transitions](Docs/CUSTOM_TRANSITIONS.md).
 
 Grant the "All files access" permission when prompted so the app can read these folders.
 
 Existing presets load automatically, including presets inside pack subfolders. On the first
 scan, the first discovered preset can start while the rest of the library is scanned. Missing
-`presets/` and `textures/` folders are created independently; an empty or missing texture folder
-does not prevent preset loading. Existing textures are available to presets that reference them.
+`presets/`, `textures/`, and `transitions/` folders are created independently. Presets load with
+empty texture and transition folders. Existing textures are available to presets that reference them.
 If there are no `.milk` presets, the app asks you to add them to `MilkDropApp/presets/`, even if
 textures are already present.
 
@@ -234,7 +236,8 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
 - **Transition time** — Random, 0 s (Instant), 0.5, 1, 1.5, 1.7 (default), 2, 2.5, 3 or 5 seconds.
   Random picks one of those fixed durations independently for each preset change, including
   automatic changes. The same duration drives the timer and rendered blend. Changes apply
-  to the next blend, preserving any blend already in progress.
+  to the next blend, preserving any blend already in progress. Smooth blends can use built-in
+  effects or [custom BeatDrop transitions](Docs/CUSTOM_TRANSITIONS.md).
 - **Frame rate** — 24, 30, 45, 50, 60, 120 or Max (Unlimited). Max removes the app's cap;
   rendering still follows display refresh and device performance. Network casting also follows
   negotiated encoder/receiver limits. Existing saved FPS choices are preserved when updating.
