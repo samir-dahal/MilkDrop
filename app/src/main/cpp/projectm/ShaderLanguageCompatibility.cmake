@@ -5,8 +5,69 @@ include(${CMAKE_CURRENT_LIST_DIR}/ShaderRemainderAssignment.cmake)
 # The legacy Direct3D compiler cancels repeated uniform components in ratios
 # and products. Preserve zero-strength division elsewhere.
 patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
+    [=[#include <string>]=] [=[#include <string>
+#include <cmath>]=]
     [=[void GLSLGenerator::OutputExpression(HLSLExpression* expression, const HLSLType* dstType)]=]
-    [=[static bool IsSameUniformComponent(HLSLTree& tree, const HLSLExpression* lhs,
+    [=[static bool ReadSignedNumericLiteral(const HLSLExpression* expression, float& value)
+{
+    float sign = 1.0f;
+    if (expression->nodeType == HLSLNodeType_UnaryExpression)
+    {
+        const auto* unary = static_cast<const HLSLUnaryExpression*>(expression);
+        if (unary->unaryOp != HLSLUnaryOp_Positive && unary->unaryOp != HLSLUnaryOp_Negative)
+            return false;
+        sign = unary->unaryOp == HLSLUnaryOp_Negative ? -1.0f : 1.0f;
+        expression = unary->expression;
+    }
+    if (expression->nodeType != HLSLNodeType_LiteralExpression)
+        return false;
+    const auto* literal = static_cast<const HLSLLiteralExpression*>(expression);
+    if (literal->type == HLSLBaseType_Float)
+        value = sign * literal->fValue;
+    else if (literal->type == HLSLBaseType_Int)
+        value = sign * static_cast<float>(literal->iValue);
+    else
+        return false;
+    return true;
+}
+
+// D3DX9's legacy compiler uses zero as the reciprocal of a literal zero.
+// Limit this rule to literal operands, which do not need to be evaluated at runtime.
+static int LiteralZeroDivisorReciprocals(const HLSLExpression* divisor, int width, float (&values)[4])
+{
+    int count = 0;
+    if (divisor->nodeType == HLSLNodeType_ConstructorExpression)
+    {
+        const auto* constructor = static_cast<const HLSLConstructorExpression*>(divisor);
+        if (constructor->expressionType.baseType != HLSLBaseType_Float + width - 1)
+            return 0;
+        for (auto* arg = constructor->argument; arg; arg = arg->nextExpression)
+        {
+            if (count == width || !ReadSignedNumericLiteral(arg, values[count]))
+                return 0;
+            ++count;
+        }
+    }
+    else if (ReadSignedNumericLiteral(divisor, values[0]))
+    {
+        count = 1;
+    }
+
+    if (count != 1 && count != width)
+        return 0;
+
+    bool hasZero = false;
+    for (int i = 0; i < count; ++i)
+    {
+        hasZero |= values[i] == 0.0f;
+        values[i] = values[i] == 0.0f ? 0.0f : 1.0f / values[i];
+        if (!std::isfinite(values[i]))
+            return 0;
+    }
+    return hasZero ? count : 0;
+}
+
+static bool IsSameUniformComponent(HLSLTree& tree, const HLSLExpression* lhs,
                                    const HLSLExpression* rhs)
 {
     if (lhs->nodeType != HLSLNodeType_MemberAccess || rhs->nodeType != HLSLNodeType_MemberAccess)
@@ -40,7 +101,28 @@ void GLSLGenerator::OutputExpression(HLSLExpression* expression, const HLSLType*
                 dstType2 = &kFloatType;
             }
 
-            if (binaryExpression->binaryOp == HLSLBinaryOp_Div &&
+            const auto resultType = binaryExpression->expressionType.baseType;
+            const auto divide = binaryExpression->binaryOp == HLSLBinaryOp_Div;
+            const auto divideAssign = binaryExpression->binaryOp == HLSLBinaryOp_DivAssign;
+            float reciprocals[4];
+            const int reciprocalCount = (divide || divideAssign) &&
+                resultType >= HLSLBaseType_Float && resultType <= HLSLBaseType_Float4
+                ? LiteralZeroDivisorReciprocals(binaryExpression->expression2,
+                                               resultType - HLSLBaseType_Float + 1, reciprocals)
+                : 0;
+            if (reciprocalCount > 0) {
+                m_writer.Write("(");
+                OutputExpression(binaryExpression->expression1, divideAssign ? nullptr : dstType1);
+                m_writer.Write(divideAssign ? " *= " : " * ");
+                if (reciprocalCount > 1)
+                    m_writer.Write("vec%d(", reciprocalCount);
+                for (int i = 0; i < reciprocalCount; ++i) {
+                    char buffer[64];
+                    String_FormatFloat(buffer, sizeof(buffer), reciprocals[i]);
+                    m_writer.Write("%s%s", i == 0 ? "" : ", ", buffer);
+                }
+                m_writer.Write(reciprocalCount > 1 ? "))" : ")");
+            } else if (binaryExpression->binaryOp == HLSLBinaryOp_Div &&
                 binaryExpression->expressionType.baseType >= HLSLBaseType_Float &&
                 binaryExpression->expressionType.baseType <= HLSLBaseType_Float4) {
                 const auto type = binaryExpression->expressionType.baseType;
