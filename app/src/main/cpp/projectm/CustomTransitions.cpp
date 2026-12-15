@@ -201,7 +201,13 @@ float4 bdSample2D(sampler2D sourceTexture, float2 uv)
                             M4::GLSLGenerator::Options(M4::GLSLGenerator::Flag_AlternateNanPropagation)))
         throw std::runtime_error("GLSL generation failed");
 
-    return generator.GetResult();
+    std::string glsl = generator.GetResult();
+#ifdef USE_GLES
+    // HLSL uses 32-bit integers. The GLES fragment default can evaluate
+    // expressions such as Parallax's 65536 * 2 at only 16-bit precision.
+    glsl.insert(glsl.find('\n') + 1, "precision highp int;\n");
+#endif
+    return glsl;
 }
 
 } // namespace milkdrop
