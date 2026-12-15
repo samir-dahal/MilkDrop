@@ -1,22 +1,52 @@
 # Join BeatDrop files with projectM's built-in transition pool.
-target_sources(Renderer PRIVATE ${CMAKE_CURRENT_LIST_DIR}/CustomTransitions.cpp)
+target_sources(Renderer PRIVATE ${CMAKE_CURRENT_LIST_DIR}/CustomTransitions.cpp ${CMAKE_CURRENT_LIST_DIR}/TransitionCompiler.cpp)
 target_include_directories(Renderer PRIVATE ${CMAKE_CURRENT_LIST_DIR})
 
+option(MILKDROP_ASYNC_EGL_TRANSITIONS "Compile custom transitions in a shared GLES/EGL context" ${ANDROID})
+if(MILKDROP_ASYNC_EGL_TRANSITIONS)
+    find_library(MILKDROP_TRANSITION_EGL_LIBRARY EGL REQUIRED)
+    find_package(Threads REQUIRED)
+    target_compile_definitions(Renderer PRIVATE MILKDROP_ASYNC_EGL_TRANSITIONS)
+    target_link_libraries(projectM PRIVATE ${MILKDROP_TRANSITION_EGL_LIBRARY} Threads::Threads)
+
+    # The worker can log while an application updates projectM's global callback.
+    patch_projectm_source(projectM_main src/libprojectM/Logging.cpp
+        [=[#include <string>]=]
+        [=[#include <mutex>
+#include <string>
+
+namespace {
+std::mutex g_loggingConfigMutex;
+}]=]
+        [=[    m_globalCallback = callback;]=]
+        [=[    const std::lock_guard<std::mutex> lock(g_loggingConfigMutex);
+    m_globalCallback = callback;]=]
+        [=[    m_globalLogLevel = logLevel;]=]
+        [=[    const std::lock_guard<std::mutex> lock(g_loggingConfigMutex);
+    m_globalLogLevel = logLevel;]=]
+        [=[    if (m_globalLogLevel != LogLevel::NotSet)]=]
+        [=[    const std::lock_guard<std::mutex> lock(g_loggingConfigMutex);
+    if (m_globalLogLevel != LogLevel::NotSet)]=]
+        [=[    return m_globalCallback;]=]
+        [=[    const std::lock_guard<std::mutex> lock(g_loggingConfigMutex);
+    return m_globalCallback;]=]
+    )
+endif()
+
 patch_projectm_copy(Renderer src/libprojectM/Renderer/TransitionShaderManager.hpp
-    [=[#include <random>]=]
-    [=[#include <filesystem>
-#include <random>]=]
+    [=[namespace libprojectM {]=]
+    [=[namespace milkdrop {
+class TransitionCompiler;
+}
+
+namespace libprojectM {]=]
     [=[    TransitionShaderManager();]=]
     [=[    TransitionShaderManager();
+    ~TransitionShaderManager();
 
     void SetCustomTransitionDirectory(const std::string& directory);]=]
     [=[    std::random_device m_randomDevice;]=]
-    [=[    struct CustomTransition
-    {
-        std::filesystem::path path;
-        std::shared_ptr<Shader> shader;
-    };
-    std::vector<CustomTransition> m_customTransitions;
+    [=[    std::unique_ptr<milkdrop::TransitionCompiler> m_customTransitions;
 
     std::random_device m_randomDevice;]=]
 )
@@ -24,25 +54,25 @@ patch_projectm_copy(Renderer src/libprojectM/Renderer/TransitionShaderManager.hp
 patch_projectm_copy(Renderer src/libprojectM/Renderer/TransitionShaderManager.cpp
     [=[#include "BuiltInTransitionsResources.hpp"]=]
     [=[#include "BuiltInTransitionsResources.hpp"
-#include "CustomTransitions.hpp"
+#include "TransitionCompiler.hpp"
 
-#include <Logging.hpp>
-#include <algorithm>
-#include <stdexcept>]=]
+#include <algorithm>]=]
     [=[    , m_mersenneTwister(m_randomDevice())
 {
 }]=]
-    [=[    , m_mersenneTwister(m_randomDevice())
+    [=[    , m_customTransitions(std::make_unique<milkdrop::TransitionCompiler>(
+          Shader::VersionHeaderWithDefaultPrecision() + kTransitionVertexShaderGlsl330))
+    , m_mersenneTwister(m_randomDevice())
 {
     m_transitionShaders.erase(std::remove(m_transitionShaders.begin(), m_transitionShaders.end(), nullptr),
                               m_transitionShaders.end());
 }
 
+TransitionShaderManager::~TransitionShaderManager() = default;
+
 void TransitionShaderManager::SetCustomTransitionDirectory(const std::string& directory)
 {
-    m_customTransitions.clear();
-    for (auto& path : milkdrop::FindCustomTransitions(directory))
-        m_customTransitions.push_back({std::move(path), {}});
+    m_customTransitions->SetDirectory(directory);
 }]=]
     [=[    if (m_transitionShaders.empty())
     {
@@ -50,36 +80,7 @@ void TransitionShaderManager::SetCustomTransitionDirectory(const std::string& di
     }
 
     return m_transitionShaders.at(m_mersenneTwister() % m_transitionShaders.size());]=]
-    [=[    const auto builtInCount = m_transitionShaders.size();
-    while (builtInCount + m_customTransitions.size() > 0)
-    {
-        std::uniform_int_distribution<size_t> selection(0, builtInCount + m_customTransitions.size() - 1);
-        const auto index = selection(m_mersenneTwister);
-        if (index < builtInCount)
-            return m_transitionShaders[index];
-
-        const auto candidate = m_customTransitions.begin() + (index - builtInCount);
-        if (candidate->shader)
-            return candidate->shader;
-
-        try
-        {
-            const auto fragmentSource = milkdrop::TranslateCustomTransition(candidate->path);
-            auto shader = std::make_shared<Shader>();
-            shader->CompileProgram(Shader::VersionHeaderWithDefaultPrecision() + kTransitionVertexShaderGlsl330,
-                                   fragmentSource);
-            candidate->shader = shader;
-            return shader;
-        }
-        catch (const std::exception& error)
-        {
-            LOG_WARN("[CustomTransition] " + candidate->path.filename().string() + ": " + error.what());
-        }
-
-        // Skip a failed file until the next scan. Keep the preset switch going.
-        m_customTransitions.erase(candidate);
-    }
-    return {};]=]
+    [=[    return m_customTransitions->Select(m_transitionShaders, m_mersenneTwister);]=]
 )
 
 patch_projectm_copy(Renderer src/libprojectM/Renderer/Shader.hpp
@@ -122,6 +123,22 @@ patch_projectm_copy(Renderer src/libprojectM/Renderer/PresetTransition.cpp
         m_transitionShader->SetUniformFloat4("randStatic", glm::vec4(m_staticRandomValues & 65535));
         m_transitionShader->SetUniformFloat4("randFrame", glm::vec4(frameRandom & 65535));
         ++m_transitionFrame;
+    }]=]
+    [=[    oldPreset.OutputTexture()->Unbind(0);
+    newPreset.OutputTexture()->Unbind(1);
+
+    for (int i = 2; i < textureUnit; i++)
+    {
+        noiseDescriptors[i - 2].Unbind(textureUnit);
+    }]=]
+    [=[    oldPreset.OutputTexture()->Unbind(0);
+    newPreset.OutputTexture()->Unbind(1);
+    Sampler::Unbind(0);
+    Sampler::Unbind(1);
+
+    for (int i = 2; i < textureUnit; i++)
+    {
+        noiseDescriptors[i - 2].Unbind(i);
     }]=]
 )
 

@@ -4,7 +4,7 @@ MilkDrop creates `/storage/emulated/0/MilkDropApp/transitions/` on first launch 
 
 Every eligible smooth preset change picks at random from the built-in projectM effects and the custom files. Each file adds one entry. **Transition time** still controls the blend duration, and Instant and beat-triggered hard cuts switch immediately.
 
-MilkDrop compiles a custom shader the first time it is selected. If a file is unreadable, exceeds 256 KiB, or fails shader compilation, that file is skipped until the next scan. The app records the filename and error in Android's log and immediately picks another effect.
+On Android, MilkDrop compiles custom shaders in a shared OpenGL ES context on a background thread. Built-in effects can play immediately. Custom effects join the selection after their programs are ready. Rescans reuse unchanged programs. An unreadable file, a file larger than 256 KiB, or a compile failure is skipped and logged.
 
 ## File format
 
@@ -33,3 +33,7 @@ shader_body
 | `randStatic`, `randFrame` | Four random values for the blend and four refreshed per frame, respectively. |
 | `bass`, `mid`, `treb`, `bass_att`, `mid_att`, `treb_att` | Current and averaged audio band levels. |
 | `noiseLQ`, `noiseMQ`, `noiseHQ`, `noiseVolLQ`, `noiseVolHQ` | Built-in noise samplers. Each also has a `Nearest` variant and a legacy `iNoise…` alias. |
+
+## Native hosts
+
+Android enables background compilation by default. A native host building these patches with OpenGL ES and EGL can set `MILKDROP_ASYNC_EGL_TRANSITIONS=ON` and provide a shareable EGL context. Other renderer backends compile custom effects lazily. An EGL host that cannot create the shared context keeps using the built-in effects.
