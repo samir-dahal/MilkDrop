@@ -22,9 +22,8 @@ static void AddShaderDeclarations(std::set<std::string>& declarations, const std
     [=[AddShaderDeclarations(samplerDeclarations, desc.SamplerDeclaration());]=]
     [=[texSizeDeclarations.insert(desc.TexSizeDeclaration());]=]
     [=[AddShaderDeclarations(texSizeDeclarations, desc.TexSizeDeclaration());]=]
-    [=[m_textureSamplerDescriptors.push_back(presetState.randomTextureDescriptors.at(randomSlot));]=]
-    [=[const auto& selected = presetState.randomTextureDescriptors.at(randomSlot);
-                    m_textureSamplerDescriptors.emplace_back(selected.Texture(),
+    [=[m_textureSamplerDescriptors.emplace_back(slotDescriptor.Texture(), slotDescriptor.Sampler(), name, name);]=]
+    [=[m_textureSamplerDescriptors.emplace_back(slotDescriptor.Texture(),
                         presetState.renderContext.textureManager->GetSampler(name), name, baseName);]=]
 )
 
@@ -65,6 +64,8 @@ patch_projectm_source(Renderer src/libprojectM/Renderer/TextureManager.cpp
     GLint filterMode;
     ExtractTextureSettings(randomName, wrapMode, filterMode, unqualifiedName);
     std::string lowerCaseName = Utils::ToLower(unqualifiedName);]=]
+    [=[return {m_placeholderTexture, GetSampler(randomName), randomName, randomName};]=]
+    [=[return {m_placeholderTexture, GetSampler(randomName), randomName, unqualifiedName};]=]
     [=[return {desc.Texture(), desc.Sampler(), randomName, randomName};]=]
     [=[return {desc.Texture(), GetSampler(randomName), randomName, unqualifiedName};]=]
 )
@@ -86,12 +87,12 @@ static auto RandomSamplerAlias(const std::string& name) -> std::string
     }
     return {};
 }]=]
-    [=[        shader.SetUniformInt(std::string("sampler_" + m_samplerName).c_str(), unit);]=]
-    [=[        shader.SetUniformInt(std::string("sampler_" + m_samplerName).c_str(), unit);
+    [=[        shader.SetUniformInt((SamplerPrefix() + m_samplerName).c_str(), unit);]=]
+    [=[        shader.SetUniformInt((SamplerPrefix() + m_samplerName).c_str(), unit);
         const auto alias = RandomSamplerAlias(m_samplerName);
         if (!alias.empty())
         {
-            shader.SetUniformInt(std::string("sampler_" + alias).c_str(), unit);
+            shader.SetUniformInt((SamplerPrefix() + alias).c_str(), unit);
         }]=]
     [=[if (m_samplerName.substr(0, 4) == "rand" && m_samplerName.length() > 7 && m_samplerName.at(6) == '_')]=]
     [=[const auto alias = RandomSamplerAlias(m_samplerName);

@@ -73,19 +73,8 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PresetFilePars
     // Only add first occurrence to mimic Milkdrop behaviour]=]
 )
 
-# Follow C/HLSL macro token boundaries; removing whitespace merged declarations
-# such as "sampler sampler_manyfish;" into a single invalid identifier.
+# Preserve MilkDrop object macro grouping and alias expansion. Upstream now handles token whitespace.
 patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
-    [=[value.append(m_tokenizer.getLastPos(true),
-                             m_tokenizer.getCurrentPos() - m_tokenizer.getLastPos(true));]=]
-    [=[value.append(m_tokenizer.getLastPos(false),
-                             m_tokenizer.getCurrentPos() - m_tokenizer.getLastPos(false));]=]
-    [=[const char * start = m_tokenizer.getLastPos(true);]=]
-    [=[const char * start = m_tokenizer.getLastPos(false);]=]
-    [=[valueProcessed.append(m_tokenizer.getLastPos(true),
-                                      m_tokenizer.getCurrentPos() - m_tokenizer.getLastPos(true));]=]
-    [=[valueProcessed.append(m_tokenizer.getLastPos(false),
-                                      m_tokenizer.getCurrentPos() - m_tokenizer.getLastPos(false));]=]
     [=[    // Remove extra parenthesis
     if (value[0] == '(')
     {

@@ -288,7 +288,40 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
         size_t const end = stripped.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_", found);]=]
     [=[            if (sampler != "state")]=]
     [=[            const size_t next = stripped.find_first_not_of(" \t\r\n", end);
-            if (sampler != "state" && (next == std::string::npos || stripped[next] != '('))]=])
+            if (sampler != "state" && (next == std::string::npos || stripped[next] != '('))]=]
+    [=[    while (found != std::string::npos)
+    {
+        found += 8;
+        size_t const end = stripped.find_first_of(" ;,.\n\r)", found);
+
+        if (end != std::string::npos)
+        {
+            std::string const sampler = stripped.substr(static_cast<int>(found), static_cast<int>(end - found));
+            m_samplerNames.insert(sampler);
+        }
+
+        found = stripped.find("texsize_", found);
+    }]=]
+    [=[    while (found != std::string::npos)
+    {
+        const size_t tokenStart = found;
+        found += 8;
+        if (tokenStart > 0 && (std::isalnum(static_cast<unsigned char>(stripped[tokenStart - 1])) || stripped[tokenStart - 1] == '_'))
+        {
+            found = stripped.find("texsize_", found);
+            continue;
+        }
+
+        // Operators can follow a texsize uniform without whitespace.
+        const size_t end = stripped.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_", found);
+        if (end != found)
+        {
+            m_samplerNames.insert(stripped.substr(found, end - found));
+        }
+
+        found = stripped.find("texsize_", found);
+    }]=]
+)
 
 # Remove legacy sampler state assignments without shifting shader source offsets.
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
