@@ -106,8 +106,8 @@ patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
     [=[    PrefixPlainSamplerNames(m_preprocessedCode);
     GetReferencedSamplers(m_preprocessedCode);
-    PreprocessPresetShader(m_preprocessedCode);]=]
-    [=[    PreprocessPresetShader(m_preprocessedCode);
+    PreprocessPresetShader(m_preprocessedCode, m_type);]=]
+    [=[    PreprocessPresetShader(m_preprocessedCode, m_type);
     M4::Allocator allocator;
     M4::HLSLTree tree(&allocator);
     M4::HLSLParser parser(&allocator, &tree);
@@ -117,70 +117,6 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
     m_preprocessedCode = std::move(expanded);
     PrefixPlainSamplerNames(m_preprocessedCode);
     GetReferencedSamplers(m_preprocessedCode);]=]
-)
-
-patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomShape.hpp
-    [=[#include <Renderer/Mesh.hpp>]=]
-    [=[#include <Renderer/Mesh.hpp>
-#include <Renderer/Sampler.hpp>]=]
-    [=[    Renderer::Mesh m_fillMesh;]=]
-    [=[    Renderer::Sampler m_textureSampler{GL_REPEAT, GL_LINEAR};
-    Renderer::Mesh m_fillMesh;]=]
-)
-patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomShape.cpp
-    [=[        colorData[0] = Renderer::Color::Modulo(Renderer::Color(static_cast<float>(*m_perFrameContext.r),
-                                                               static_cast<float>(*m_perFrameContext.g),
-                                                               static_cast<float>(*m_perFrameContext.b),
-                                                               static_cast<float>(*m_perFrameContext.a)));
-
-        colorData[1] = Renderer::Color::Modulo(Renderer::Color(static_cast<float>(*m_perFrameContext.r2),
-                                                               static_cast<float>(*m_perFrameContext.g2),
-                                                               static_cast<float>(*m_perFrameContext.b2),
-                                                               static_cast<float>(*m_perFrameContext.a2)));]=]
-    [=[        // D3DCOLOR packs the double-valued equation result before interpolation.
-        // Keep truncation toward zero and byte wrapping, including negative values.
-        // Floating modulo alone changes opacity on every recursive feedback pass.
-        const auto packedChannel = [](double value) -> float {
-            const double scaled = value * 255.0;
-            if (!std::isfinite(scaled)) return 0.0f;
-            double byte = std::fmod(std::trunc(scaled), 256.0);
-            if (byte < 0.0) byte += 256.0;
-            return static_cast<float>(byte / 255.0);
-        };
-        colorData[0] = Renderer::Color(packedChannel(*m_perFrameContext.r),
-                                      packedChannel(*m_perFrameContext.g),
-                                      packedChannel(*m_perFrameContext.b),
-                                      packedChannel(*m_perFrameContext.a));
-        colorData[1] = Renderer::Color(packedChannel(*m_perFrameContext.r2),
-                                      packedChannel(*m_perFrameContext.g2),
-                                      packedChannel(*m_perFrameContext.b2),
-                                      packedChannel(*m_perFrameContext.a2));]=]
-    [=[                             static_cast<float>(*m_perFrameContext.border_r),
-                             static_cast<float>(*m_perFrameContext.border_g),
-                             static_cast<float>(*m_perFrameContext.border_b),
-                             static_cast<float>(*m_perFrameContext.border_a));]=]
-    [=[                             packedChannel(*m_perFrameContext.border_r),
-                             packedChannel(*m_perFrameContext.border_g),
-                             packedChannel(*m_perFrameContext.border_b),
-                             packedChannel(*m_perFrameContext.border_a));]=]
-    [=[            auto textureAspectY = m_presetState.renderContext.aspectY;]=]
-    [=[            auto textureAspectY = m_presetState.renderContext.aspectY;
-            // Reset for every instance: the shared shader must not inherit a named
-            // image's alpha mode when the next shape uses feedback or a missing image.
-            shader->SetUniformFloat("milkdrop_image_alpha", 0.0f);]=]
-    [=[                    textureAspectY = 1.0f;]=]
-    [=[                    textureAspectY = 1.0f;
-                    shader->SetUniformFloat("milkdrop_image_alpha", 1.0f);]=]
-    [=[            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
-            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_REPEAT);]=]
-    [=[            // Match the sampler state left by BeatDrop's preceding passes:
-            // blur clamps; shader warp restores repeat; fixed warp uses wrap.
-            const bool repeat = !m_image.empty() || (!m_presetState.blurTexture.IsRequired() &&
-                (shaderWarp || *perFrameContext.wrap > 0.0001));
-            m_textureSampler.WrapMode(repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-            m_textureSampler.Bind(0);]=]
-    [=[const auto iterations = m_thickOutline ? 4 : 1;]=]
-    [=[const auto iterations = static_cast<int>(*m_perFrameContext.thick) != 0 ? 4 : 1;]=]
 )
 
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/BlurTexture.hpp
@@ -193,24 +129,6 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerPixelMesh.h
     [=[    PerPixelMesh();
     bool HasWarpShader() const { return m_warpShader != nullptr; }]=]
 )
-patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomShape.hpp
-    [=[    void Draw();]=]
-    [=[    void Draw(const PerFrameContext& perFrameContext, bool shaderWarp);]=]
-    [=[class CustomShape]=] [=[class PerFrameContext;
-class CustomShape]=]
-)
-patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomShape.cpp
-    [=[#include "PresetFileParser.hpp"]=]
-    [=[#include "PresetFileParser.hpp"
-#include "PerFrameContext.hpp"]=]
-    [=[void CustomShape::Draw()]=]
-    [=[void CustomShape::Draw(const PerFrameContext& perFrameContext, bool shaderWarp)]=]
-)
-patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropPreset.cpp
-    [=[        shape->Draw();]=]
-    [=[        shape->Draw(m_perFrameContext, m_perPixelMesh.HasWarpShader());]=]
-)
-
 # The old compositor was reading static INI values, silently ignoring equation
 # assignments to echo_zoom, echo_alpha, echo_orient, gamma and filter toggles.
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/VideoEcho.hpp

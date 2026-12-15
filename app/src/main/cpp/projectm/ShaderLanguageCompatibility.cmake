@@ -241,13 +241,6 @@ patch_projectm_copy(Renderer src/libprojectM/Renderer/TextureManager.cpp
 # HLSL flattens four float4 initializer values into a 16-element scalar array.
 # Use a helper so every vector expression is evaluated exactly once.
 patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
-    [=[        OutputDeclarationBody( declaration->type, GetSafeIdentifierName( declaration->name ) );
-
-        OutputDeclarationAssignment(declaration);]=]
-    [=[        // This is an assignment to an existing global, not an array declaration.
-        OutputIdentifier(declaration->name);
-
-        OutputDeclarationAssignment(declaration);]=]
     [=[    // Output the special function used to access rows in a matrix.]=]
     [=[    m_writer.WriteLine(0, "float[16] milkdrop_flatten_vec4_array(vec4 a, vec4 b, vec4 c, vec4 d) {");
     m_writer.WriteLine(1, "return float[16](a.x,a.y,a.z,a.w,b.x,b.y,b.z,b.w,c.x,c.y,c.z,c.w,d.x,d.y,d.z,d.w);");
@@ -328,6 +321,8 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
     [=[    found = stripped.find("sampler_state");
     while (found != std::string::npos)
     {
+        auto const samplerStatePos = found;
+
         // Now go backwards and find the assignment
         found = stripped.rfind('=', found);
         auto startPos = found;
@@ -336,9 +331,12 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
         found = stripped.find('}', found);
         found = stripped.find(';', found);
 
-        if (found != std::string::npos)
+        // Only remove the range if it actually contains this sampler_state, so unrelated code is never removed.
+        if (startPos != std::string::npos && found != std::string::npos && found > samplerStatePos)
         {
-            stripped.replace(startPos, found - startPos, "");
+            // Remove the block from the actual program, then re-strip so positions keep mapping 1:1.
+            program.replace(startPos, found - startPos, "");
+            stripped = Utils::StripComments(program);
         }
         else
         {

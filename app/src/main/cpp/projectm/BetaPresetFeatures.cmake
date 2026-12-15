@@ -455,52 +455,6 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomShape.cp
     m_betaFeedback = !parsedFile.GetString(shapecodePrefix + "tex_capture", "").empty();
     m_x_wrap_mode = parsedFile.GetInt(shapecodePrefix + "x_wrap_mode", m_x_wrap_mode);
     m_y_wrap_mode = parsedFile.GetInt(shapecodePrefix + "y_wrap_mode", m_y_wrap_mode);]=]
-    [=[    bool batchAdditive = false, batchTextured = false;]=]
-    [=[    bool batchAdditive = false, batchTextured = false;
-    GLint batchWrapX = GL_CLAMP_TO_EDGE, batchWrapY = GL_CLAMP_TO_EDGE;
-    const bool useFeedback = m_image.empty() || (m_drawsInBackground &&
-        m_presetState.renderContext.textureManager->GetTexture(m_image).Empty());
-    const bool repeat = !m_image.empty() || (!m_presetState.blurTexture.IsRequired() &&
-        (shaderWarp || *perFrameContext.wrap > 0.0001));
-    const GLint fallbackX = !m_image.empty() || shaderWarp || m_presetState.blurTexture.IsRequired()
-        ? (repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE)
-        : milkdrop::BetaTextureAddress(*perFrameContext.x_wrap_mode, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-    const GLint fallbackY = !m_image.empty() || shaderWarp || m_presetState.blurTexture.IsRequired()
-        ? (repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE)
-        : milkdrop::BetaTextureAddress(*perFrameContext.y_wrap_mode, repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);]=]
-    [=[            // Match the sampler state left by BeatDrop's preceding passes:
-            // blur clamps; shader warp restores repeat; fixed warp uses wrap.
-            const bool repeat = !m_image.empty() || (!m_presetState.blurTexture.IsRequired() &&
-                (shaderWarp || *perFrameContext.wrap > 0.0001));
-            m_textureSampler.WrapMode(repeat ? GL_REPEAT : GL_CLAMP_TO_EDGE);]=]
-    [=[            m_textureSampler.WrapAxes(batchWrapX, batchWrapY);]=]
-    [=[                m_presetState.mainTexture.lock()->Bind(0);]=]
-    [=[                const auto feedback = m_feedbackCapture ? m_feedbackCapture->Texture()
-                    : m_presetState.mainTexture.lock();
-                feedback->Bind(0);]=]
-    [=[        const bool textured = static_cast<int>(*m_perFrameContext.textured) != 0;]=]
-    [=[        const bool textured = static_cast<int>(*m_perFrameContext.textured) != 0;
-        const auto wrapX = milkdrop::BetaTextureAddress(*m_perFrameContext.x_wrap_mode, fallbackX);
-        const auto wrapY = milkdrop::BetaTextureAddress(*m_perFrameContext.y_wrap_mode, fallbackY);
-        if (textured && useFeedback)
-        {
-            const glm::vec2 center{static_cast<float>(*m_perFrameContext.tex_cx),
-                                   static_cast<float>(*m_perFrameContext.tex_cy)};
-            const bool live = *m_perFrameContext.tex_capture != 0.0;
-            if (m_betaFeedback || m_drawsInBackground || m_feedbackCapture || !live || center != glm::vec2(0.5f))
-            {
-                m_captureUsed = true;
-                m_captureUpdate |= live;
-                m_captureCenter = center;
-            }
-            if (m_drawsInBackground && !m_feedbackCapture) continue;
-        }]=]
-    [=[        if (additive != batchAdditive || textured != batchTextured ||]=]
-    [=[        if (additive != batchAdditive || textured != batchTextured ||
-            (textured && (wrapX != batchWrapX || wrapY != batchWrapY)) ||]=]
-    [=[        batchAdditive = additive; batchTextured = textured;]=]
-    [=[        batchAdditive = additive; batchTextured = textured;
-        batchWrapX = wrapX; batchWrapY = wrapY;]=]
     [=[} // namespace MilkdropPreset]=]
     [=[void CustomShape::CaptureFeedback(Renderer::ShaderCache& shaderCache,
                                   const std::shared_ptr<Renderer::Texture>& feedback)
