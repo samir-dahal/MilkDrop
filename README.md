@@ -1,3 +1,12 @@
+> [!WARNING]
+> **⚠️ Android sideloading is getting harder.**
+>
+> Google plans to start expanding Android developer verification globally in January 2027, with the rules gradually extending to more installation sources on certified devices. Installing an unregistered APK can require extra steps through Android's advanced sideloading flow. See [Google's rollout announcement](https://developer.android.com/blog/posts/android-developer-verification-2027).
+>
+> MilkDrop is distributed as a sideloaded APK. If you want to keep independent Android apps easy to install, **spread the word** and share the [Keep Android Open campaign](https://keepandroidopen.org/en/).
+
+---
+
 # MilkDrop Visualizer
 
 <p align="center">
