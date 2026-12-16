@@ -440,3 +440,77 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
         }
     }]=]
 )
+
+# Retry legacy D3DX9 loop scope when the standard HLSL parse fails.
+patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.h
+    [=[    HLSLParser(Allocator* allocator, HLSLTree *tree);]=]
+    [=[    HLSLParser(Allocator* allocator, HLSLTree *tree);
+    void UseLegacyForScope() { m_legacyForScope = true; }]=]
+    [=[    Array<Variable>         m_variables;]=]
+    [=[    bool m_legacyForScope{false};
+    Array<Variable>         m_variables;]=]
+)
+
+patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
+    [=[        BeginScope();
+        if (ParseDeclaration(forStatement->initialization))]=]
+    [=[        // Legacy FXC keeps for-loop declarations in the enclosing scope.
+        if (!m_legacyForScope) BeginScope();
+        if (ParseDeclaration(forStatement->initialization))]=]
+    [=[        if (!ParseStatementOrBlock(forStatement->statement, returnType))
+        {
+            return false;
+        }
+        EndScope();]=]
+    [=[        if (!ParseStatementOrBlock(forStatement->statement, returnType))
+        {
+            return false;
+        }
+        if (!m_legacyForScope) EndScope();]=]
+)
+
+patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.h
+    [=[        Flag_AlternateNanPropagation = 1 << 4,]=]
+    [=[        Flag_AlternateNanPropagation = 1 << 4,
+        Flag_LegacyForScope = 1 << 5,]=]
+)
+
+patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
+    [=[            m_writer.BeginLine(indent, forStatement->fileName, forStatement->line);
+            m_writer.Write("for (");
+            if (forStatement->initialization != NULL)]=]
+    [=[            const auto* declaration = forStatement->initialization;
+            const bool hoist = declaration != NULL && (m_options.flags & Flag_LegacyForScope);
+            if (hoist)
+            {
+                m_writer.BeginLine(indent, forStatement->fileName, forStatement->line);
+                OutputDeclaration(forStatement->initialization, false);
+                m_writer.EndLine(";");
+            }
+            m_writer.BeginLine(indent, forStatement->fileName, forStatement->line);
+            m_writer.Write("for (");
+            if (forStatement->initialization != NULL && !hoist)]=]
+)
+
+patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
+    [=[    if (!parser.Parse("", sourcePreprocessed.c_str(), sourcePreprocessed.size()))]=]
+    [=[    // Try the usual HLSL scope first, then support presets written for D3DX9.
+    std::unique_ptr<M4::HLSLTree> legacyTree;
+    auto* parsedTree = &tree;
+    unsigned int flags = M4::GLSLGenerator::Flag_AlternateNanPropagation;
+    bool parsed = parser.Parse("", sourcePreprocessed.c_str(), sourcePreprocessed.size());
+    if (!parsed)
+    {
+        legacyTree = std::make_unique<M4::HLSLTree>(&allocator);
+        M4::HLSLParser legacyParser(&allocator, legacyTree.get());
+        legacyParser.UseLegacyForScope();
+        parsed = legacyParser.Parse("", sourcePreprocessed.c_str(), sourcePreprocessed.size());
+        parsedTree = legacyTree.get();
+        flags |= M4::GLSLGenerator::Flag_LegacyForScope;
+    }
+    if (!parsed)]=]
+    [=[generator.Generate(&tree, M4::GLSLGenerator::Target_FragmentShader,]=]
+    [=[generator.Generate(parsedTree, M4::GLSLGenerator::Target_FragmentShader,]=]
+    [=["PS", M4::GLSLGenerator::Options(M4::GLSLGenerator::Flag_AlternateNanPropagation)]=]
+    [=["PS", M4::GLSLGenerator::Options(flags)]=]
+)
