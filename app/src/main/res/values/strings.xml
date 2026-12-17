@@ -110,7 +110,39 @@
     <string name="mesh_size_y_accessibility">Mesh size Y, 8 to 300</string>
     <string name="mesh_size_description">Controls warp detail independently of Quality. Higher values improve curved and detailed warps but use more CPU time.</string>
     <string name="setting_screen_dependent_rendering">Screen-Dependent Render Mode</string>
-    <string name="setting_finger_drawing">Multi-Touch Finger Drawing</string>
+    <string name="setting_show_fps">Show FPS</string>
+    <string name="setting_touch_mode">Multi-touch mode</string>
+    <string-array name="touch_mode_options">
+        <item>Off</item>
+        <item>Draw waveforms</item>
+        <item>Zoom &amp; Rotate</item>
+    </string-array>
+    <string name="welcome_title">Start with MilkDrop</string>
+    <string name="welcome_touch">Tap the visual to show the controls. Swipe left or right to change presets. Drag to draw audio-reactive waveforms, or choose Zoom &amp; Rotate in Settings to use two fingers.</string>
+    <string name="welcome_remote">Press OK on your remote to show the controls. Use the directional buttons to navigate, then press OK to select an action.</string>
+    <string name="welcome_open">Continue</string>
+    <string name="welcome_hint_touch">Tap the visual to show controls</string>
+    <string name="welcome_hint_remote">Press OK to show controls</string>
+    <string name="settings_music_controls">Music player controls</string>
+    <string name="setting_track_info">Show track info</string>
+    <string name="setting_album_art">Show album art</string>
+    <string name="media_access_title">Notification access</string>
+    <string name="media_access_message">Allow MilkDrop to read active media sessions so it can display the song title, artist, and album art.</string>
+    <string name="media_access_open_settings">Open settings</string>
+    <string name="media_access_unavailable">Notification access settings are unavailable on this device.</string>
+    <string name="settings_wallpaper_screensaver">Wallpaper &amp; screensaver</string>
+    <string name="setting_wallpaper_picker">Set as live wallpaper</string>
+    <string name="wallpaper_description">MilkDrop music visuals on your home screen</string>
+    <string name="setting_screensaver_picker">Open screensaver settings</string>
+    <string name="setting_wallpaper_unavailable">The live wallpaper picker is unavailable on this device.</string>
+    <string name="setting_screensaver_unavailable">Screensaver settings are unavailable on this device.</string>
+    <string name="setting_single_visual">Single Visual Mode</string>
+    <string name="setting_selected_visual">Selected preset\n%1$s</string>
+    <string name="wallpaper_selection_prompt">Choose a wallpaper and screensaver preset</string>
+    <string name="wallpaper_selection_cancel">Cancel preset selection</string>
+    <string name="wallpaper_selection_cancel_icon" translatable="false">×</string>
+    <string name="wallpaper_selection_use">Use</string>
+    <string name="dream_exit">Exit screensaver</string>
     <string name="quality_auto">Auto</string>
     <string name="quality_ultra_low">Ultra low</string>
     <string-array name="quality_options">

@@ -27,6 +27,7 @@
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.software.live_wallpaper" android:required="false" />
 
     <queries>
         <intent><action android:name="android.settings.CAST_SETTINGS" /></intent>
@@ -48,6 +49,31 @@
 
         <service android:name=".audio.PlaybackProjectionService"
             android:exported="false" android:foregroundServiceType="mediaProjection" />
+
+        <service android:name=".ambient.MilkDropWallpaperService"
+            android:exported="true"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter>
+                <action android:name="android.service.wallpaper.WallpaperService" />
+            </intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/milkdrop_wallpaper" />
+        </service>
+
+        <service android:name=".ambient.MilkDropDreamService"
+            android:exported="true"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+            <meta-data android:name="android.service.dream" android:resource="@xml/milkdrop_dream" />
+        </service>
+
+        <activity android:name=".ui.AmbientSettingsActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|uiMode"
+            android:theme="@style/Theme.MilkDrop.Fullscreen" />
 
         <!-- Video decoding works independently of the projectM OpenGL renderer. -->
         <activity

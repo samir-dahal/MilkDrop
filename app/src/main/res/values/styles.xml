@@ -56,6 +56,23 @@
         <item name="android:textColor">@color/overlay_content_secondary</item>
     </style>
 
+    <style name="SettingAction" parent="Widget.AppCompat.Button.Borderless">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textColor">@color/overlay_content</item>
+        <item name="android:background">@drawable/remote_focus_background</item>
+    </style>
+
+    <style name="SettingsNavigationRow" parent="SettingAction">
+        <item name="android:paddingStart">0dp</item>
+        <item name="android:paddingEnd">0dp</item>
+        <item name="android:textSize">@dimen/setting_label_size</item>
+        <item name="android:fontFamily">sans-serif</item>
+    </style>
+
     <style name="SegmentedGroup">
         <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">wrap_content</item>

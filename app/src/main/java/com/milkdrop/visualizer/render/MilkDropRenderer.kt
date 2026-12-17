@@ -1,5 +1,6 @@
 package com.milkdrop.visualizer.render
 
+import android.graphics.Bitmap
 import android.opengl.GLSurfaceView
 import android.opengl.GLES20
 import android.os.SystemClock
@@ -49,6 +50,18 @@ class MilkDropRenderer(
     @Volatile var visualOutput: VisualOutput? = null
     private var viewportWidth = 0
     private var viewportHeight = 0
+    private val presentation = VisualPresentation()
+    private data class TrackChange(val bitmap: Bitmap?)
+    private val pendingTrackChange = AtomicReference<TrackChange?>(null)
+    @Volatile internal var touchMotion = TouchMotion.Neutral
+    @Volatile internal var outputScale = 1f
+    @Volatile internal var showAmbientFps = false
+    private var appliedTouchMotion = TouchMotion.Neutral
+
+    /** Transfers ownership of the bitmap to the render thread. A null clears the overlay. */
+    fun setTrackOverlay(bitmap: Bitmap?) {
+        pendingTrackChange.getAndSet(TrackChange(bitmap))?.bitmap?.recycle()
+    }
 
     @Volatile
     var handle: Long = 0L
@@ -145,7 +158,7 @@ class MilkDropRenderer(
         ProjectMBridge.nativeSetPointer(handle, state.x, state.y, state.down, state.pressed)
     }
 
-    internal data class FingerTouch(val id: Int, val x: Float, val y: Float, val size: Float, val pressure: Float)
+    internal data class FingerTouch(val color: Int, val x: Float, val y: Float, val size: Float, val pressure: Float)
 
     // The UI thread publishes each active set. projectM consumes the set once per rendered frame.
     @Volatile
@@ -302,20 +315,28 @@ class MilkDropRenderer(
 
     override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
         viewportWidth = width; viewportHeight = height
-        if (handle != 0L) ProjectMBridge.nativeSetWindowSize(handle, width, height)
     }
 
     override fun onDrawFrame(gl: GL10?) {
-        if (handle == 0L) return
+        if (handle == 0L || viewportWidth <= 0 || viewportHeight <= 0) return
         val frameStartNanos = System.nanoTime()
         performanceHints.onFrameStart(frameStartNanos)
+        val target = presentation.prepareFrame(handle, viewportWidth, viewportHeight, outputScale)
         applyPointer()
         applyPendingState()
         reportFrameRate(frameStartNanos)
-        for (finger in fingerTouches) {
-            ProjectMBridge.nativeAddTouch(handle, finger.id, finger.x, finger.y, finger.size, finger.pressure)
+        val motion = touchMotion
+        if (motion != appliedTouchMotion) {
+            ProjectMBridge.nativeSetTouchMotion(handle, motion.zoom, motion.rotation)
+            appliedTouchMotion = motion
         }
-        ProjectMBridge.nativeRenderFrame(handle)
+        for (finger in fingerTouches) {
+            ProjectMBridge.nativeAddTouch(handle, finger.color, finger.x, finger.y, finger.size, finger.pressure)
+        }
+        val presentationTime = System.nanoTime()
+        pendingTrackChange.getAndSet(null)?.let { presentation.setTrack(it.bitmap, presentationTime) }
+        presentation.render(handle, viewportWidth, viewportHeight, target,
+            if (showAmbientFps) reportedFps else 0, presentationTime)
         visualOutput?.draw(viewportWidth, viewportHeight)
         reportPresetChange()
         performanceHints.onFrameEnd(System.nanoTime())
@@ -484,6 +505,8 @@ class MilkDropRenderer(
 
     /** Must run on the GL thread. */
     fun release() {
+        appliedTouchMotion = TouchMotion.Neutral
+        presentation.release()
         frameRateReading = null
         graphicsInfo = null
         performanceHints.release()

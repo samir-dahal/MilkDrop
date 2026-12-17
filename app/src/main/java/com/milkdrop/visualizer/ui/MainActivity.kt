@@ -1,6 +1,9 @@
 package com.milkdrop.visualizer.ui
 
 import android.Manifest
+import android.app.WallpaperManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -36,6 +39,7 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AlertDialog
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
@@ -51,7 +55,11 @@ import com.milkdrop.visualizer.BuildConfig
 import com.milkdrop.visualizer.audio.AudioDeviceInformation
 import com.milkdrop.visualizer.audio.AudioCaptureManager
 import com.milkdrop.visualizer.audio.AudioInput
-import com.milkdrop.visualizer.audio.PlaybackAudioSession
+import com.milkdrop.visualizer.audio.NowPlaying
+import com.milkdrop.visualizer.audio.NowPlayingMonitor
+import com.milkdrop.visualizer.audio.PlaybackAudioAccess
+import com.milkdrop.visualizer.ambient.AmbientAudio
+import com.milkdrop.visualizer.ambient.MilkDropWallpaperService
 import com.milkdrop.visualizer.cast.CastingController
 import com.milkdrop.visualizer.cast.DirectCastReceiver
 import com.milkdrop.visualizer.cast.WirelessDisplaySettings
@@ -60,25 +68,31 @@ import com.milkdrop.visualizer.presets.PresetListCache
 import com.milkdrop.visualizer.presets.PresetPaths
 import com.milkdrop.visualizer.presets.PresetRatings
 import com.milkdrop.visualizer.presets.PresetRatingsStore
-import com.milkdrop.visualizer.render.MilkDropRenderer.FingerTouch
 import com.milkdrop.visualizer.render.MilkDropRenderer.MeshSize
 import com.milkdrop.visualizer.render.MilkDropRenderer.Navigation
 import com.milkdrop.visualizer.render.MilkDropSurfaceView
 import com.milkdrop.visualizer.render.GraphicsSupport
+import com.milkdrop.visualizer.render.TrackOverlay
+import com.milkdrop.visualizer.render.VisualTouchInput
 import com.milkdrop.visualizer.settings.AppSettings
 import com.milkdrop.visualizer.settings.AudioTuning
 import com.milkdrop.visualizer.settings.PresetTiming
 import com.milkdrop.visualizer.settings.ProcessorNames
 import com.milkdrop.visualizer.settings.FrameRates
+import com.milkdrop.visualizer.settings.RenderQuality
+import com.milkdrop.visualizer.settings.TouchMode
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import kotlin.math.roundToInt
 
-class MainActivity : AppCompatActivity() {
+open class MainActivity : AppCompatActivity() {
+
+    protected open val launchedFromAmbientPicker = false
 
     private lateinit var binding: ActivityMainBinding
     private lateinit var surfaceView: MilkDropSurfaceView
+    private lateinit var touchInput: VisualTouchInput
     private lateinit var audioCaptureManager: AudioCaptureManager
     private lateinit var presetAdapter: PresetListAdapter
     private lateinit var settings: AppSettings
@@ -88,6 +102,13 @@ class MainActivity : AppCompatActivity() {
     private var tvReceiver: DirectCastReceiver? = null
     private var receivingLive = false
     private val audioDeviceInformation by lazy { AudioDeviceInformation(this) }
+    private val nowPlayingMonitor by lazy { NowPlayingMonitor(this, ::onTrackChanged) }
+    private var nowPlaying: NowPlaying? = null
+    private var trackOverlayPending = false
+    private var trackOverlayAllowed = false
+    private var selectingAmbientPreset = false
+    private var proposedAmbientPreset: String? = null
+    private var ambientSelectionReturnView: View? = null
     private var foreground = false
     private val refreshSettingsInfo = object : Runnable {
         override fun run() {
@@ -143,10 +164,7 @@ class MainActivity : AppCompatActivity() {
     private var searchGeneration = 0
     private var fpsIndex = 0
     private var qualityIndex = QUALITY_AUTO
-    private var adaptiveQualityIndex = QUALITY_ULTRA_HIGH
-    private var lowFpsSamples = 0
-    private var highFpsSamples = 0
-    private var resumeAutomaticAudio = false
+    private val renderQuality = RenderQuality()
     private var graphicsBlocked = false
     private var remoteNavigation = false
     private var restoreControlsAfterPlaylist = false
@@ -189,39 +207,35 @@ class MainActivity : AppCompatActivity() {
             startPersistedAudioSource()
         }
 
-    private var playbackAudioSession: PlaybackAudioSession? = null
     private var playbackConsentRequested = false
     private var playbackConsentPending = false
-    private var resumePlaybackAudio = false
+    private var audioConfigured = false
+    private var resumeAudioCapture = false
+    private var capturedInput: AudioInput? = null
+    private var capturedProjection: android.media.projection.MediaProjection? = null
+    private val playbackAccessChanged = {
+        if (PlaybackAudioAccess.projection != null) refreshAudioCapture()
+    }
+    private val playbackAccessEnded = {
+        if (!launchedFromAmbientPicker) {
+            disableStereoInternalAudio()
+            refreshAudioCapture()
+        }
+    }
+    private val ambientAudioStarted = {
+        if (!foreground && audioConfigured) pauseAudioCapture()
+    }
     private val playbackConsentLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             playbackConsentPending = false
             if (result.resultCode != RESULT_OK || result.data == null) {
                 disableStereoInternalAudio()
-                if (::audioCaptureManager.isInitialized) releasePlaybackAudioSession()
+                PlaybackAudioAccess.close()
             }
             if (isDestroyed || receivingLive || settings.audioInput == AudioInput.MIC) return@registerForActivityResult
             val grant = result.data
             if (settings.stereoInternalAudio && result.resultCode == RESULT_OK && grant != null && Build.VERSION.SDK_INT >= 29) {
-                val session = PlaybackAudioSession(this)
-                playbackAudioSession = session
-                session.open(result.resultCode, grant, ready = { projection ->
-                    if (isDestroyed || receivingLive || settings.audioInput == AudioInput.MIC || !settings.stereoInternalAudio) {
-                        session.close()
-                    } else {
-                        audioCaptureManager.setPlaybackProjection(projection)
-                        startPersistedAudioSource()
-                    }
-                }, ended = {
-                    // An obsolete session must not disable a newly opened one.
-                    if (playbackAudioSession !== session) return@open
-                    playbackAudioSession = null
-                    disableStereoInternalAudio()
-                    if (::audioCaptureManager.isInitialized) audioCaptureManager.setPlaybackProjection(null)
-                    if (!isDestroyed && !receivingLive) {
-                        if (foreground) startPersistedAudioSource() else resumePlaybackAudio = true
-                    }
-                })
+                PlaybackAudioAccess.open(this, result.resultCode, grant)
             } else {
                 // Consent is optional; retain the Android 9-compatible mono path.
                 startPersistedAudioSource()
@@ -283,6 +297,7 @@ class MainActivity : AppCompatActivity() {
         restoreControlStates()
 
         surfaceView = MilkDropSurfaceView(this, PresetPaths.texturesDir, PresetPaths.transitionsDir)
+        touchInput = VisualTouchInput(surfaceView.milkDropRenderer)
         surfaceView.milkDropRenderer.onInitializationFailed = {
             runOnUiThread {
                 visualizationFailed = true
@@ -290,13 +305,24 @@ class MainActivity : AppCompatActivity() {
             }
         }
         surfaceView.milkDropRenderer.onFrameRateMeasured = { fps ->
-            runOnUiThread { onMeasuredRenderFps(fps) }
+            runOnUiThread {
+                if (!isDestroyed) {
+                    if (binding.fpsBadge.isVisible) updateFpsReading()
+                    onMeasuredRenderFps(fps)
+                }
+            }
         }
         binding.surfaceContainer.addView(surfaceView)
+        if (launchedFromAmbientPicker) binding.surfaceContainer.isVisible = false
         applyRestoredRenderSettings()
 
         audioCaptureManager = AudioCaptureManager(this) { samples, frameCount, channels, sampleRateHz, snapshot ->
             surfaceView.milkDropRenderer.feedPcm(samples, frameCount, channels, sampleRateHz, snapshot)
+        }
+        if (!launchedFromAmbientPicker) {
+            PlaybackAudioAccess.addListener(playbackAccessChanged)
+            PlaybackAudioAccess.addEndedListener(playbackAccessEnded)
+            AmbientAudio.addVisibilityListener(ambientAudioStarted)
         }
         audioCaptureManager.onAutomaticSourceChanged = {
             runOnUiThread {
@@ -312,7 +338,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         setupGestures()
-        castingController = CastingController(this, surfaceView, onState = { state ->
+        if (!launchedFromAmbientPicker) castingController = CastingController(this, surfaceView, onState = { state ->
             val wasCasting = castingFrameRateLimited()
             castState = state
             if (wasCasting != castingFrameRateLimited()) {
@@ -341,13 +367,45 @@ class MainActivity : AppCompatActivity() {
         onBackPressedDispatcher.addCallback(this, stopReceiverOnBack)
         applyOrientation(resources.configuration.orientation)
         applySystemBarInsets()
-        if (isTelevision()) {
+        if (isTelevision() && !launchedFromAmbientPicker) {
             setupTvReceiver()
             remoteNavigation = true
             showRemoteControls()
         }
-        requestPermissionsThenStartAudio()
+        if (launchedFromAmbientPicker || savedInstanceState?.getBoolean(STATE_SETTINGS) == true) {
+            if (isTelevision()) remoteNavigation = true
+            openSettingsSheet()
+            if (savedInstanceState?.getBoolean(STATE_AMBIENT_PICKER) == true) {
+                openAmbientPresetSelection(binding.switchSingleVisual, savedInstanceState.getString(STATE_PROPOSED_PRESET))
+            }
+        }
+        if (!launchedFromAmbientPicker) {
+            if (settings.welcomeCompleted) requestPermissionsThenStartAudio() else showWelcome()
+        }
         loadPresetsInBackground()
+    }
+
+    private fun showWelcome() {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.welcome_title)
+            .setCancelable(false)
+            .setMessage(if (isTelevision()) R.string.welcome_remote else R.string.welcome_touch)
+            .setPositiveButton(R.string.welcome_open) { _, _ ->
+                settings.welcomeCompleted = true
+                Toast.makeText(this, if (isTelevision()) R.string.welcome_hint_remote else R.string.welcome_hint_touch,
+                    Toast.LENGTH_SHORT).show()
+                requestPermissionsThenStartAudio()
+            }
+            .show()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        if (::binding.isInitialized) {
+            outState.putBoolean(STATE_SETTINGS, binding.settingsSheet.isVisible)
+            outState.putBoolean(STATE_AMBIENT_PICKER, selectingAmbientPreset)
+            outState.putString(STATE_PROPOSED_PRESET, proposedAmbientPreset)
+        }
+        super.onSaveInstanceState(outState)
     }
 
     /** The layout shows defaults; set every control to match what was restored. */
@@ -359,7 +417,11 @@ class MainActivity : AppCompatActivity() {
         binding.switchPresetNameDuringTransitions.isChecked = settings.showPresetNameDuringTransitions
         binding.switchSwipeGestures.isChecked = settings.swipeGesturesEnabled
         binding.switchScreenDependentRendering.isChecked = settings.screenDependentRendering
-        binding.switchFingerDrawing.isChecked = settings.fingerDrawingEnabled
+        binding.switchShowFps.isChecked = settings.showFps
+        binding.switchTrackInfo.isChecked = settings.showTrackInfo
+        binding.switchAlbumArt.isChecked = settings.showAlbumArt
+        binding.switchAlbumArt.isEnabled = settings.showTrackInfo
+        configureTimingSpinner(binding.spinnerTouchMode, R.array.touch_mode_options, settings.touchMode.ordinal)
         configureTimingSpinner(binding.spinnerPresetDuration, R.array.preset_duration_options, presetDurationIndex)
         configureTimingSpinner(binding.spinnerAdditionalRandom, R.array.additional_random_options, additionalRandomIndex)
         configureTimingSpinner(binding.spinnerTransitionTime, R.array.transition_time_options, transitionTimeIndex)
@@ -405,17 +467,13 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applyQuality(resetAutomaticLevel: Boolean = true) {
-        if (qualityIndex == QUALITY_AUTO && resetAutomaticLevel) {
-            adaptiveQualityIndex = QUALITY_ULTRA_HIGH
-            lowFpsSamples = 0
-            highFpsSamples = 0
-        }
+        if (qualityIndex == QUALITY_AUTO && resetAutomaticLevel) renderQuality.reset()
         surfaceView.setResolutionScale(QUALITY_SCALES[effectiveQualityIndex()])
         updateQualityDescription()
     }
 
     private fun effectiveQualityIndex(): Int =
-        if (qualityIndex == QUALITY_AUTO) adaptiveQualityIndex else qualityIndex
+        if (qualityIndex == QUALITY_AUTO) renderQuality.tier else qualityIndex
 
     private fun updateQualityDescription() {
         val effective = effectiveQualityIndex()
@@ -430,37 +488,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun onMeasuredRenderFps(fps: Int) {
         if (qualityIndex != QUALITY_AUTO || fps <= 0 || isDestroyed) return
-        val target = expectedRenderFps()
-        // A capped 30 FPS stream can measure 29 FPS because of vsync and sampling jitter.
-        val lowerBound = if (target >= 30) minOf(30, target - 2) else
-            (target * AUTO_QUALITY_DOWNGRADE_THRESHOLD).roundToInt()
-        when {
-            fps < lowerBound -> {
-                lowFpsSamples++
-                highFpsSamples = 0
-                if (lowFpsSamples >= AUTO_QUALITY_DOWNGRADE_SAMPLES && adaptiveQualityIndex > QUALITY_AUTO_MIN) {
-                    adaptiveQualityIndex--
-                    lowFpsSamples = 0
-                    surfaceView.setResolutionScale(QUALITY_SCALES[adaptiveQualityIndex])
-                    updateQualityDescription()
-                }
-            }
-            fps >= (target * AUTO_QUALITY_UPGRADE_THRESHOLD).roundToInt() -> {
-                highFpsSamples++
-                lowFpsSamples = 0
-                if (highFpsSamples >= AUTO_QUALITY_UPGRADE_SAMPLES && adaptiveQualityIndex < QUALITY_ULTRA_HIGH) {
-                    adaptiveQualityIndex++
-                    highFpsSamples = 0
-                    surfaceView.setResolutionScale(QUALITY_SCALES[adaptiveQualityIndex])
-                    updateQualityDescription()
-                }
-            }
-            else -> {
-                lowFpsSamples = 0
-                highFpsSamples = 0
-            }
-        }
+        if (renderQuality.sample(fps, expectedRenderFps())) applyQuality(resetAutomaticLevel = false)
     }
+
 
     private fun expectedRenderFps(): Int {
         val displayRate = (surfaceView.display?.refreshRate ?: 60f).roundToInt().coerceAtLeast(24)
@@ -478,11 +508,11 @@ class MainActivity : AppCompatActivity() {
         val generation = ++presetScanGeneration
         val renderer = surfaceView.milkDropRenderer
         renderer.startPresetPath = settings.lastPresetPath
-        renderer.onPresetChanged = { path ->
+        renderer.onPresetChanged = if (launchedFromAmbientPicker) null else { path ->
             settings.lastPresetPath = path
             runOnUiThread {
                 currentPresetPath = path
-                if (::presetAdapter.isInitialized) presetAdapter.updateCurrent(path)
+                if (::presetAdapter.isInitialized && !selectingAmbientPreset) presetAdapter.updateCurrent(path)
                 updateFavouriteButton()
                 showPresetName(File(path).nameWithoutExtension)
             }
@@ -494,7 +524,7 @@ class MainActivity : AppCompatActivity() {
         }
         setStatusMessage(R.string.presets_loading)
 
-        val cache = PresetListCache(File(filesDir, PRESET_CACHE_FILE))
+        val cache = PresetListCache(File(filesDir, PresetPaths.CACHE_FILE))
         fun publish(action: () -> Unit) {
             runOnUiThread {
                 if (generation == presetScanGeneration && !isDestroyed) action()
@@ -550,22 +580,15 @@ class MainActivity : AppCompatActivity() {
      */
     private fun applyPlaylist() {
         val playable = ratings.playable(allPresetPaths)
-        surfaceView.milkDropRenderer.loadScannedPresets(playable)
+        if (!launchedFromAmbientPicker) surfaceView.milkDropRenderer.loadScannedPresets(playable)
         val indexByPath = HashMap<String, Int>(playable.size * 2)
         playable.forEachIndexed { index, path -> indexByPath[path] = index }
         presetEntries = allPresetPaths.map { PresetEntry(it, indexByPath[it]) }
+        if (selectingAmbientPreset) updateAmbientSelection()
         if (binding.playlistPanel.isVisible) scheduleSearch()
     }
 
-    private fun hasAllFilesAccess(): Boolean = when {
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Environment.isExternalStorageManager()
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ->
-            ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE) ==
-                PackageManager.PERMISSION_GRANTED &&
-                ContextCompat.checkSelfPermission(this, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
-                PackageManager.PERMISSION_GRANTED
-        else -> true
-    }
+    private fun hasAllFilesAccess() = PresetPaths.hasAccess(this)
 
     private fun setStatusMessage(@StringRes message: Int?) {
         statusMessage = if (visualizationFailed) R.string.visualization_initialization_failed else message
@@ -587,7 +610,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateTopLabel() {
         updateCastButton()
-        if (receivingLive) { binding.presetStatus.isVisible = false; return }
+        updateScreenOverlays()
+        if (receivingLive || launchedFromAmbientPicker) { binding.presetStatus.isVisible = false; return }
         val label = binding.presetStatus
         val message = statusMessage
         if (message != null) {
@@ -602,6 +626,51 @@ class MainActivity : AppCompatActivity() {
                 SystemClock.uptimeMillis() < presetNameShownUntil)
         label.text = name
         label.isVisible = name != null && shown
+    }
+
+    private fun updateFpsReading() {
+        binding.fpsBadge.text = surfaceView.milkDropRenderer.currentFramesPerSecond()
+            ?.let { getString(R.string.engine_fps_value, it) } ?: getString(R.string.engine_fps_measuring)
+    }
+
+    private fun updateScreenOverlays() {
+        val visualShowing = foreground && !receivingLive && !launchedFromAmbientPicker &&
+            !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible && !visualizationFailed
+        val fpsShowing = visualShowing && settings.showFps
+        if (binding.fpsBadge.isVisible != fpsShowing) {
+            binding.fpsBadge.isVisible = fpsShowing
+            if (fpsShowing) updateFpsReading()
+            ViewCompat.requestApplyInsets(binding.root)
+        }
+
+        val allowTrack = visualShowing && settings.showTrackInfo
+        if (!allowTrack && trackOverlayAllowed) surfaceView.milkDropRenderer.setTrackOverlay(null)
+        trackOverlayAllowed = allowTrack
+        if (allowTrack && trackOverlayPending) {
+            trackOverlayPending = false
+            nowPlaying?.let {
+                val bitmap = runCatching { TrackOverlay.create(it) }.getOrElse { e ->
+                    Log.w(TAG, "Unable to draw the track overlay", e)
+                    null
+                }
+                surfaceView.milkDropRenderer.setTrackOverlay(bitmap)
+            }
+        }
+    }
+
+    private fun onTrackChanged(track: NowPlaying?) {
+        if (track == null && nowPlaying == null || track != null && nowPlaying?.matches(track) == true) return
+        nowPlaying = track
+        trackOverlayPending = track != null
+        if (track == null) surfaceView.milkDropRenderer.setTrackOverlay(null)
+        binding.trackInfo.isVisible = track != null && settings.showTrackInfo
+        binding.trackTitle.text = track?.title
+        binding.trackTitle.isVisible = track?.title != null
+        binding.trackArtist.text = track?.artist
+        binding.trackArtist.isVisible = track?.artist != null
+        binding.trackArtwork.setImageBitmap(track?.artwork)
+        binding.trackArtwork.isVisible = track?.artwork != null
+        updateScreenOverlays()
     }
 
     private fun updateCastButton() {
@@ -652,8 +721,8 @@ class MainActivity : AppCompatActivity() {
             if (binding.playlistPanel.isVisible) closePlaylistPanel()
             resumeAudioAfterReceiver = true
             castingController?.pause()
-            releasePlaybackAudioSession()
-            surfaceView.milkDropRenderer.fingerTouches = emptyList()
+            audioCaptureManager.stopAll()
+            touchInput.endGesture()
             surfaceView.onPause()
             binding.settingsSheet.isVisible = false
             binding.playlistPanel.isVisible = false
@@ -692,7 +761,13 @@ class MainActivity : AppCompatActivity() {
         val sheetPadding = Padding.of(binding.settingsSheet)
         val panelPadding = Padding.of(binding.playlistPanel)
         val statusTopMargin = (binding.presetStatus.layoutParams as ViewGroup.MarginLayoutParams).topMargin
-        val castMargin = (binding.btnCast.layoutParams as ViewGroup.MarginLayoutParams).topMargin
+        val castLayout = binding.btnCast.layoutParams as ViewGroup.MarginLayoutParams
+        val castMargin = castLayout.topMargin
+        val castHeight = castLayout.height
+        val fpsMargin = (binding.fpsBadge.layoutParams as ViewGroup.MarginLayoutParams).topMargin
+        binding.fpsBadge.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (bottom - top != oldBottom - oldTop) ViewCompat.requestApplyInsets(binding.root)
+        }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsetsIgnoringVisibility(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
@@ -715,13 +790,18 @@ class MainActivity : AppCompatActivity() {
                 right = panelPadding.right + bars.right, bottom = panelPadding.bottom + bars.bottom,
             )
             binding.presetStatus.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                val castGap = if (binding.btnCast.isVisible) 56 else 0
-                topMargin = statusTopMargin + bars.top +
-                    ((STATUS_TOP_GAP_DP + castGap) * resources.displayMetrics.density).toInt()
+                val castSpace = if (binding.btnCast.isVisible) castMargin + castHeight else 0
+                val fpsSpace = if (binding.fpsBadge.isVisible) fpsMargin + binding.fpsBadge.height else 0
+                val gap = (STATUS_TOP_GAP_DP * resources.displayMetrics.density).roundToInt()
+                topMargin = statusTopMargin + bars.top + castSpace + fpsSpace + gap
             }
             binding.btnCast.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = castMargin + bars.top
                 marginEnd = castMargin + if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) bars.left else bars.right
+            }
+            binding.fpsBadge.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = bars.top + if (binding.btnCast.isVisible) castMargin + castHeight + fpsMargin else fpsMargin
+                marginEnd = fpsMargin + if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) bars.left else bars.right
             }
             insets
         }
@@ -747,7 +827,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyOrientation(orientation: Int) {
         val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
         val density = resources.displayMetrics.density
-        binding.controlBar.orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        binding.controlRows.orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
         binding.presetControls.updateLayoutParams<LinearLayout.LayoutParams> {
             width = if (landscape) 0 else ViewGroup.LayoutParams.MATCH_PARENT
             weight = if (landscape) 1f else 0f
@@ -780,17 +860,29 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         if (graphicsBlocked) return
         foreground = true
+        if (!launchedFromAmbientPicker) AmbientAudio.setMainForeground(this, true)
+        val mode = settings.touchMode
+        if (binding.spinnerTouchMode.selectedItemPosition != mode.ordinal) {
+            touchInput.endGesture()
+            binding.spinnerTouchMode.setSelection(mode.ordinal)
+        }
+        updatingControls = true
+        binding.switchShowFps.isChecked = settings.showFps
+        updatingControls = false
+        updateWallpaperSettings()
+        syncTrackInfoSettings()
+        updateScreenOverlays()
         binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
         if (binding.settingsSheet.isVisible) refreshSettingsInfo.run()
-        surfaceView.onResume()
+        if (!launchedFromAmbientPicker) surfaceView.onResume()
         castingController?.start()
         tvReceiver?.start()
-        if (resumeAudioAfterReceiver || resumePlaybackAudio) {
-            resumeAudioAfterReceiver = false; resumeAutomaticAudio = false; resumePlaybackAudio = false
+        if (resumeAudioAfterReceiver) {
+            resumeAudioAfterReceiver = false
             startPersistedAudioSource()
-        } else if (resumeAutomaticAudio) {
-            resumeAutomaticAudio = false
-            if (settings.audioInput == AudioInput.AUTOMATIC) startPersistedAudioSource()
+        } else if (resumeAudioCapture || (audioConfigured &&
+                (capturedInput != settings.audioInput || capturedProjection != selectedPlaybackProjection()))) {
+            refreshAudioCapture()
         }
         val storageAccess = hasAllFilesAccess()
         if (storageAccess && !hadStorageAccess) {
@@ -865,52 +957,32 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun updateFingerDrawing(view: View, event: MotionEvent) {
-        val renderer = surfaceView.milkDropRenderer
-        if (!settings.fingerDrawingEnabled || binding.settingsSheet.isVisible || binding.playlistPanel.isVisible ||
-            view.width <= 0 || view.height <= 0
-        ) {
-            renderer.fingerTouches = emptyList()
-            return
-        }
-
-        val liftedIndex = when (event.actionMasked) {
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                renderer.fingerTouches = emptyList()
-                return
-            }
-            MotionEvent.ACTION_POINTER_UP -> event.actionIndex
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN, MotionEvent.ACTION_MOVE -> -1
-            else -> return
-        }
-
-        renderer.fingerTouches = (0 until event.pointerCount).mapNotNull { index ->
-            if (index == liftedIndex || event.getToolType(index) != MotionEvent.TOOL_TYPE_FINGER) return@mapNotNull null
-            val x = event.getX(index) / view.width
-            val y = 1f - event.getY(index) / view.height
-            if (x !in 0f..1f || y !in 0f..1f) return@mapNotNull null
-            FingerTouch(event.getPointerId(index), x, y, event.getSize(index).coerceIn(0f, 1f),
-                event.getPressure(index).coerceIn(0f, 1f))
-        }
+    private fun updateVisualTouch(view: View, event: MotionEvent) {
+        val mode = if (binding.settingsSheet.isVisible || binding.playlistPanel.isVisible) TouchMode.OFF else settings.touchMode
+        touchInput.onTouch(event, view.width, view.height, mode)
     }
 
     override fun onPause() {
         super.onPause()
         if (graphicsBlocked) return
         foreground = false
+        if (BuildConfig.HAS_NOTIFICATION_ACCESS) nowPlayingMonitor.stop()
+        updateScreenOverlays()
         binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
         (binding.castButtonIcon.drawable as? Animatable)?.stop()
         tvReceiver?.stop()
         castingController?.pause()
         consumedRemoteKeys.clear()
-        if (settings.audioInput == AudioInput.AUTOMATIC) {
-            resumeAutomaticAudio = true
-            audioCaptureManager.stopAll()
+        // Keep explicit capture running through brief pauses, as before. Yield when a wallpaper
+        // or dream is visible so the two visualizers do not open competing readers.
+        if (!launchedFromAmbientPicker && (settings.audioInput == AudioInput.AUTOMATIC || AmbientAudio.visible)) {
+            pauseAudioCapture()
         }
+        AmbientAudio.setMainForeground(this, false)
         activeTouchPointer = -1
         surfaceView.milkDropRenderer.clearPointer()
-        surfaceView.milkDropRenderer.fingerTouches = emptyList()
-        surfaceView.onPause()
+        touchInput.endGesture()
+        if (!launchedFromAmbientPicker) surfaceView.onPause()
     }
 
     override fun onDestroy() {
@@ -924,8 +996,9 @@ class MainActivity : AppCompatActivity() {
             audioCaptureManager.onAutomaticSourceChanged = null
             audioCaptureManager.setPlaybackProjection(null)
         }
-        playbackAudioSession?.close()
-        playbackAudioSession = null
+        PlaybackAudioAccess.removeListener(playbackAccessChanged)
+        PlaybackAudioAccess.removeEndedListener(playbackAccessEnded)
+        AmbientAudio.removeVisibilityListener(ambientAudioStarted)
         if (::binding.isInitialized) {
             binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
             binding.playlistSearch.removeCallbacks(pendingSearch)
@@ -960,10 +1033,10 @@ class MainActivity : AppCompatActivity() {
             if (target !== surfaceView) target.setOnClickListener { surfaceView.performClick() }
             target.setOnTouchListener(VisualizationTouchListener(this,
                 canSwipe = {
-                    settings.swipeGesturesEnabled && !(target === surfaceView && settings.fingerDrawingEnabled) &&
+                    settings.swipeGesturesEnabled && !(target === surfaceView && settings.touchMode == TouchMode.DRAW) &&
                         !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible
                 },
-                onFingerTouch = if (target === surfaceView) ::updateFingerDrawing else null,
+                onFingerTouch = if (target === surfaceView) ::updateVisualTouch else null,
                 onSwipe = { swipe ->
                     when (swipe) {
                         VisualizationTouchListener.Swipe.LEFT -> surfaceView.milkDropRenderer.requestNavigation(Navigation.Next)
@@ -1045,7 +1118,8 @@ class MainActivity : AppCompatActivity() {
             }
         }
         listOf(binding.switchAutoAdvance, binding.switchBeatCuts, binding.switchPresetNameDuringTransitions,
-            binding.switchScreenDependentRendering, binding.switchFingerDrawing, binding.switchStereoInternalAudio,
+            binding.switchScreenDependentRendering, binding.switchShowFps, binding.switchStereoInternalAudio,
+            binding.switchTrackInfo, binding.switchAlbumArt, binding.switchSingleVisual,
             binding.switchSwipeGestures, binding.resetAudioSensitivity,
             binding.sliderMeshSizeX, binding.sliderMeshSizeY, binding.inputMeshSizeX, binding.inputMeshSizeY,
             binding.sliderAudioSensitivity, binding.sliderFftShaderScaling, binding.sliderFftShaderNoiseFloor).forEach {
@@ -1076,11 +1150,20 @@ class MainActivity : AppCompatActivity() {
             settings.screenDependentRendering = checked
             surfaceView.milkDropRenderer.screenDependentRendering = checked
         }
-        binding.switchFingerDrawing.setOnCheckedChangeListener { _, checked ->
+        binding.switchShowFps.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener
-            settings.fingerDrawingEnabled = checked
-            if (!checked) surfaceView.milkDropRenderer.fingerTouches = emptyList()
+            settings.showFps = checked
+            updateScreenOverlays()
         }
+        binding.spinnerTouchMode.onUserSelection { index ->
+            val mode = TouchMode.entries[index]
+            if (mode != settings.touchMode) {
+                settings.touchMode = mode
+                touchInput.endGesture()
+            }
+        }
+        setupTrackInfoSettings()
+        setupWallpaperSettings()
         binding.switchAutoAdvance.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener
             autoAdvanceEnabled = checked
@@ -1133,7 +1216,8 @@ class MainActivity : AppCompatActivity() {
         binding.switchStereoInternalAudio.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener
             settings.stereoInternalAudio = checked
-            releasePlaybackAudioSession()
+            playbackConsentRequested = false
+            if (!checked) PlaybackAudioAccess.close()
             if (checked && settings.audioInput == AudioInput.MIC) startAudioInput(AudioInput.INTERNAL)
             else startPersistedAudioSource()
         }
@@ -1165,6 +1249,130 @@ class MainActivity : AppCompatActivity() {
             surfaceView.milkDropRenderer.fftShaderNoiseFloor = settings.fftShaderNoiseFloor
             updateAudioTuningLabels()
         }
+    }
+
+    private fun setupTrackInfoSettings() {
+        if (!BuildConfig.HAS_NOTIFICATION_ACCESS) {
+            binding.trackInfoSettingsHeading.isVisible = false
+            binding.switchTrackInfo.isVisible = false
+            binding.switchAlbumArt.isVisible = false
+            return
+        }
+        binding.switchTrackInfo.setOnCheckedChangeListener { _, checked ->
+            if (updatingControls) return@setOnCheckedChangeListener
+            settings.showTrackInfo = checked
+            syncTrackInfoSettings()
+            if (checked && !nowPlayingMonitor.hasAccess()) {
+                AlertDialog.Builder(this).setTitle(R.string.media_access_title)
+                    .setMessage(R.string.media_access_message)
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .setPositiveButton(R.string.media_access_open_settings) { _, _ -> openMediaAccessSettings() }
+                    .show()
+            }
+        }
+        binding.switchAlbumArt.setOnCheckedChangeListener { _, checked ->
+            if (updatingControls) return@setOnCheckedChangeListener
+            settings.showAlbumArt = checked
+            syncTrackInfoSettings()
+        }
+        binding.btnMediaAccess.setOnClickListener { openMediaAccessSettings() }
+    }
+
+    private fun syncTrackInfoSettings() {
+        if (!BuildConfig.HAS_NOTIFICATION_ACCESS) return
+        updatingControls = true
+        binding.switchTrackInfo.isChecked = settings.showTrackInfo
+        binding.switchAlbumArt.isChecked = settings.showAlbumArt
+        binding.switchAlbumArt.isEnabled = settings.showTrackInfo
+        updatingControls = false
+        binding.btnMediaAccess.isVisible = settings.showTrackInfo && !nowPlayingMonitor.hasAccess()
+        if (settings.showTrackInfo && foreground && !launchedFromAmbientPicker) {
+            nowPlayingMonitor.start(settings.showAlbumArt)
+        } else {
+            nowPlayingMonitor.stop()
+            onTrackChanged(null)
+        }
+    }
+
+    private fun openMediaAccessSettings() {
+        // The listener settings action was present on Android 5.0 before it was a public constant.
+        if (!tryOpenSystemSettings(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) {
+            Toast.makeText(this, R.string.media_access_unavailable, Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun setupWallpaperSettings() {
+        ViewCompat.setAccessibilityHeading(binding.wallpaperSection, true)
+        binding.btnSetWallpaper.setOnClickListener {
+            val preview = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
+                WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, MilkDropWallpaperService::class.java))
+            if (!tryOpenSystemSettings(preview) &&
+                !tryOpenSystemSettings(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            ) {
+                Toast.makeText(this, R.string.setting_wallpaper_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+        binding.btnScreensaverSettings.setOnClickListener {
+            if (!tryOpenSystemSettings(Intent("android.settings.DREAM_SETTINGS"))) {
+                Toast.makeText(this, R.string.setting_screensaver_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        }
+        binding.switchSingleVisual.setOnCheckedChangeListener { _, checked ->
+            if (updatingControls) return@setOnCheckedChangeListener
+            if (checked) {
+                updateWallpaperSettings()
+                openAmbientPresetSelection(binding.switchSingleVisual)
+            } else {
+                settings.ambientSingleVisual = false
+                updateWallpaperSettings()
+            }
+        }
+        binding.btnSelectedVisual.setOnClickListener { openAmbientPresetSelection(it) }
+        updateWallpaperSettings()
+    }
+
+    private fun tryOpenSystemSettings(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (_: ActivityNotFoundException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
+
+    private fun updateWallpaperSettings() {
+        val previousUpdate = updatingControls
+        updatingControls = true
+        binding.switchSingleVisual.isChecked = settings.ambientSingleVisual
+        updatingControls = previousUpdate
+        binding.btnSelectedVisual.isVisible = settings.ambientSingleVisual
+        binding.btnSelectedVisual.text = settings.ambientPresetPath?.let {
+            getString(R.string.setting_selected_visual, File(it).nameWithoutExtension)
+        }
+    }
+
+    private fun openAmbientPresetSelection(
+        returnView: View,
+        preselected: String? = settings.ambientPresetPath ?: currentPresetPath ?: settings.lastPresetPath,
+    ) {
+        selectingAmbientPreset = true
+        proposedAmbientPreset = preselected
+        ambientSelectionReturnView = returnView
+        binding.wallpaperSelectionBar.isVisible = true
+        binding.btnClosePlaylist.isVisible = false
+        binding.playlistSearch.nextFocusUpId = R.id.btnCancelVisualSelection
+        binding.btnFavouritesOnly.nextFocusRightId = R.id.btnUseVisualSelection
+        updateAmbientSelection()
+        openPlaylistPanel(restoreControls = false)
+    }
+
+    private fun updateAmbientSelection() {
+        val path = proposedAmbientPreset
+        binding.wallpaperSelectionName.text = path?.let {
+            getString(R.string.setting_selected_visual, File(it).nameWithoutExtension)
+        } ?: getString(R.string.wallpaper_selection_prompt)
+        binding.btnUseVisualSelection.isEnabled = path != null &&
+            presetEntries.any { it.path == path && it.playlistIndex != null }
     }
 
     private fun updateAudioTuningLabels() {
@@ -1318,8 +1526,7 @@ class MainActivity : AppCompatActivity() {
             preferredRefreshRate = if (fps == 0) highest else if (fps > 60) fps.toFloat() else 0f
         }
         // Discard samples measured under the previous cap without resetting resolution.
-        lowFpsSamples = 0
-        highFpsSamples = 0
+        renderQuality.resetSamples()
     }
 
     private fun Spinner.onUserSelection(action: (Int) -> Unit) {
@@ -1354,6 +1561,10 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun closeSettingsSheet() {
+        if (launchedFromAmbientPicker) {
+            finish()
+            return
+        }
         val showControls = restoreControlsAfterSettings
         binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
         binding.settingsSheet.isVisible = false
@@ -1368,11 +1579,21 @@ class MainActivity : AppCompatActivity() {
         presetAdapter = PresetListAdapter(
             ratings = { ratings },
             onHeaderFocus = { search ->
-                if (search) binding.playlistSearch.requestFocus() else binding.btnClosePlaylist.requestFocus()
+                when {
+                    search -> binding.playlistSearch.requestFocus()
+                    selectingAmbientPreset -> binding.btnCancelVisualSelection.requestFocus()
+                    else -> binding.btnClosePlaylist.requestFocus()
+                }
             },
             onPresetClick = { entry ->
                 if (!ratings.isHidden(entry.path)) {
-                    surfaceView.milkDropRenderer.requestNavigation(Navigation.JumpTo(entry.path))
+                    if (selectingAmbientPreset) {
+                        proposedAmbientPreset = entry.path
+                        presetAdapter.updateCurrent(entry.path)
+                        updateAmbientSelection()
+                    } else {
+                        surfaceView.milkDropRenderer.requestNavigation(Navigation.JumpTo(entry.path))
+                    }
                 }
             },
             onFavouriteToggled = { entry ->
@@ -1388,6 +1609,13 @@ class MainActivity : AppCompatActivity() {
         binding.playlistRecyclerView.adapter = presetAdapter
 
         binding.btnClosePlaylist.setOnClickListener { closePlaylistPanel() }
+        binding.btnCancelVisualSelection.setOnClickListener { closePlaylistPanel() }
+        binding.btnUseVisualSelection.setOnClickListener {
+            if (!selectingAmbientPreset) return@setOnClickListener
+            val path = proposedAmbientPreset ?: return@setOnClickListener
+            settings.useAmbientPreset(path)
+            closePlaylistPanel()
+        }
         binding.btnFavouritesOnly.setOnClickListener {
             favouritesOnly = !favouritesOnly
             updateFavouritesOnlyButton()
@@ -1420,10 +1648,8 @@ class MainActivity : AppCompatActivity() {
 
     private fun updateFavouritesOnlyButton() {
         binding.btnFavouritesOnly.isActivated = favouritesOnly
-        ViewCompat.setStateDescription(
-            binding.btnFavouritesOnly,
-            getString(if (favouritesOnly) R.string.state_on else R.string.state_off),
-        )
+        val description = getString(if (favouritesOnly) R.string.state_on else R.string.state_off)
+        ViewCompat.setStateDescription(binding.btnFavouritesOnly, description)
     }
 
     private fun openPlaylistPanel(restoreControls: Boolean = binding.controlBar.isVisible) {
@@ -1436,10 +1662,12 @@ class MainActivity : AppCompatActivity() {
 
         val entries = visibleEntries()
         showSearchResults(entries, "")
-        val current = entries.indexOfFirst { it.path == currentPresetPath }
+        val highlight = if (selectingAmbientPreset) proposedAmbientPreset else currentPresetPath
+        val current = entries.indexOfFirst { it.path == highlight }
         if (current >= 0) binding.playlistRecyclerView.scrollToPosition(current)
         if (remoteNavigation) {
-            binding.btnClosePlaylist.requestFocus()
+            if (selectingAmbientPreset) binding.btnCancelVisualSelection.requestFocus()
+            else binding.btnClosePlaylist.requestFocus()
             binding.playlistRecyclerView.post {
                 if (binding.playlistPanel.isVisible) {
                     binding.playlistRecyclerView.layoutManager?.findViewByPosition(current.coerceAtLeast(0))?.requestFocus()
@@ -1453,6 +1681,17 @@ class MainActivity : AppCompatActivity() {
         if (favouritesOnly) presetEntries.filter { ratings.isFavourite(it.path) } else presetEntries
 
     private fun closePlaylistPanel() {
+        val returnView = ambientSelectionReturnView
+        if (selectingAmbientPreset) {
+            selectingAmbientPreset = false
+            proposedAmbientPreset = null
+            ambientSelectionReturnView = null
+            binding.wallpaperSelectionBar.isVisible = false
+            binding.btnClosePlaylist.isVisible = true
+            binding.playlistSearch.nextFocusUpId = View.NO_ID
+            binding.btnFavouritesOnly.nextFocusRightId = R.id.btnClosePlaylist
+            updateWallpaperSettings()
+        }
         searchGeneration++
         binding.playlistSearch.removeCallbacks(pendingSearch)
         // The search box's keyboard otherwise stays up after picking a preset, covering (and
@@ -1463,6 +1702,7 @@ class MainActivity : AppCompatActivity() {
         binding.controlBar.isVisible = restoreControlsAfterPlaylist
         closePanelOnBack.isEnabled = restoreControlsAfterPlaylist || binding.settingsSheet.isVisible
         if (remoteNavigation && restoreControlsAfterPlaylist) binding.btnPlaylist.requestFocus()
+        if (remoteNavigation && returnView?.isVisible == true) returnView.requestFocus()
         updateTopLabel()
     }
 
@@ -1489,7 +1729,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showSearchResults(entries: List<PresetEntry>, query: String) {
-        presetAdapter.submit(entries, currentPresetPath)
+        presetAdapter.submit(entries, if (selectingAmbientPreset) proposedAmbientPreset else currentPresetPath)
         binding.playlistResultsStatus.apply {
             text = when {
                 entries.isNotEmpty() -> resources.getQuantityString(R.plurals.playlist_result_count, entries.size, entries.size)
@@ -1667,25 +1907,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun startAudioInput(input: AudioInput) {
         if (receivingLive || isDestroyed) return
+        val changed = settings.audioInput != input
+        audioConfigured = true
+        showAudioInput(input)
+        if (changed) playbackConsentRequested = false
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) !=
             PackageManager.PERMISSION_GRANTED) {
-            releasePlaybackAudioSession()
-            showAudioInput(input)
             binding.audioSourceDescription.setText(R.string.audio_source_permission_required)
             return
         }
         if (input == AudioInput.MIC) {
-            audioCaptureManager.setPlaybackProjection(null)
-            playbackAudioSession?.close()
-            playbackAudioSession = null
-            // Selecting Internal/Auto again starts a new consent session.
-            if (!playbackConsentPending) playbackConsentRequested = false
+            PlaybackAudioAccess.close()
         } else if (settings.stereoInternalAudio && Build.VERSION.SDK_INT >= 29 &&
-            playbackAudioSession == null && !playbackConsentRequested) {
+            PlaybackAudioAccess.projection == null && !PlaybackAudioAccess.connecting && !playbackConsentRequested) {
             playbackConsentRequested = true
             playbackConsentPending = true
             audioCaptureManager.stopAll()
-            showAudioInput(input)
             try {
                 playbackConsentLauncher.launch(getSystemService(MediaProjectionManager::class.java).createScreenCaptureIntent())
                 return
@@ -1695,31 +1932,63 @@ class MainActivity : AppCompatActivity() {
                 Log.w(TAG, "Playback consent unavailable; using mono capture", e)
             }
         }
-        if (playbackConsentPending) return
+        refreshAudioCapture()
+    }
+
+    private fun pauseAudioCapture() {
+        audioCaptureManager.stopAll()
+        resumeAudioCapture = audioConfigured
+    }
+
+    private fun selectedPlaybackProjection() = PlaybackAudioAccess.projection.takeIf {
+        settings.stereoInternalAudio && settings.audioInput != AudioInput.MIC
+    }
+
+    private fun refreshAudioCapture() {
+        if (!audioConfigured || playbackConsentPending || PlaybackAudioAccess.connecting ||
+            receivingLive || isDestroyed || launchedFromAmbientPicker ||
+            ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED
+        ) return
+        if (!foreground) {
+            pauseAudioCapture()
+            return
+        }
+        val input = settings.audioInput
+        val projection = selectedPlaybackProjection()
+        resumeAudioCapture = false
+        capturedInput = input
+        capturedProjection = projection
+        audioCaptureManager.setPlaybackProjection(projection)
         when (input) {
-            AudioInput.MIC -> switchToMic()
+            AudioInput.MIC -> {
+                val description = if (audioCaptureManager.startMic()) R.string.audio_source_mic_description
+                    else R.string.audio_source_mic_unavailable
+                binding.audioSourceDescription.setText(description)
+            }
             AudioInput.AUTOMATIC -> {
                 if (audioCaptureManager.startAutomatic()) {
                     showAudioInput(AudioInput.AUTOMATIC)
-                } else switchToMic()
+                } else useMicFallback()
             }
             AudioInput.INTERNAL ->
                 if (audioCaptureManager.startInternal()) {
                     showAudioInput(AudioInput.INTERNAL)
-                } else if (switchToMic()) {
+                } else if (useMicFallback()) {
                     binding.audioSourceDescription.setText(R.string.audio_source_internal_unavailable)
                 }
         }
     }
 
-    /** Fallback when another source is unavailable; also updates the saved selection to Mic. */
-    private fun switchToMic(): Boolean {
-        releasePlaybackAudioSession()
-        val started = audioCaptureManager.startMic()
-        // A temporary capture fallback must not replace the saved Internal/Auto choice.
+    /** Match the visualizer's original Mic fallback while retaining an explicit stereo preference. */
+    private fun useMicFallback(): Boolean {
         val intendedInput = settings.audioInput
+        PlaybackAudioAccess.close()
+        capturedProjection = null
+        if (!playbackConsentPending) playbackConsentRequested = false
+        val started = audioCaptureManager.startMic()
         showAudioInput(AudioInput.MIC)
         if (settings.stereoInternalAudio) settings.audioInput = intendedInput
+        capturedInput = settings.audioInput
         if (!started) binding.audioSourceDescription.setText(R.string.audio_source_mic_unavailable)
         return started
     }
@@ -1739,13 +2008,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun releasePlaybackAudioSession() {
-        audioCaptureManager.setPlaybackProjection(null)
-        playbackAudioSession?.close()
-        playbackAudioSession = null
-        if (!playbackConsentPending) playbackConsentRequested = false
-    }
-
     /** Saves [input] and shows it as selected, with its description. */
     private fun showAudioInput(input: AudioInput) {
         settings.audioInput = input
@@ -1757,7 +2019,9 @@ class MainActivity : AppCompatActivity() {
 
     private companion object {
         const val TAG = "MainActivity"
-        const val PRESET_CACHE_FILE = "preset_list_cache.txt"
+        const val STATE_SETTINGS = "settings_open"
+        const val STATE_AMBIENT_PICKER = "ambient_picker_open"
+        const val STATE_PROPOSED_PRESET = "ambient_proposed_preset"
         const val SEARCH_DEBOUNCE_MS = 250L
         const val STATUS_TOP_GAP_DP = 12
         const val PRESET_NAME_FLASH_MS = 2000L
@@ -1769,9 +2033,7 @@ class MainActivity : AppCompatActivity() {
 
         // Quality affects the output buffer only. Per-point warp mesh density remains user-controlled.
         const val QUALITY_AUTO = 0
-        const val QUALITY_AUTO_MIN = 1 // The lowest actual resolution tier (10%).
-        const val QUALITY_ULTRA_HIGH = 11
-        val QUALITY_SCALES = floatArrayOf(1.0f, 0.10f, 0.15f, 0.25f, 0.35f, 0.40f, 0.50f, 0.65f, 0.70f, 0.75f, 0.85f, 1.0f)
+        val QUALITY_SCALES = RenderQuality.scales
         val QUALITY_NAME_IDS = intArrayOf(
             R.string.quality_auto, R.string.quality_ultra_low, R.string.quality_ultra_low,
             R.string.quality_very_low, R.string.quality_low, R.string.quality_low,
@@ -1781,14 +2043,6 @@ class MainActivity : AppCompatActivity() {
         )
         const val MESH_SIZE_MIN = 8
         const val MESH_SIZE_MAX = 300
-        // Samples average roughly one second. Hold quality through brief dips and the
-        // near-target band; only sustained shortfall should lower the resolution.
-        // At 60 Hz: two samples below 30 FPS lower one tier, 30–58 holds,
-        // and a sample at approximately 59 FPS allows one higher tier per second.
-        const val AUTO_QUALITY_DOWNGRADE_THRESHOLD = 30f / 60f
-        const val AUTO_QUALITY_UPGRADE_THRESHOLD = 59f / 60f
-        const val AUTO_QUALITY_DOWNGRADE_SAMPLES = 2
-        const val AUTO_QUALITY_UPGRADE_SAMPLES = 1
 
         val AUDIO_INPUT_BUTTON_IDS = mapOf(
             AudioInput.MIC to R.id.audioSourceMic,

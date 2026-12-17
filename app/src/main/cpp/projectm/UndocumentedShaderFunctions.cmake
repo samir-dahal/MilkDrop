@@ -41,33 +41,19 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
     program = milkdrop::CompatibleShaderMath(program);]=]
 )
 
-# Strip complete sampler declarations, never function sampler parameters.
-# projectM has shipped two forms of this code: an inline pattern (the pinned submodule) and a
-# hoisted static `samplerDeclaration` erased through Utils::EraseRegexMatches() (upstream eae22de).
-# The helper runs the regex with match_continuous on a sub-range starting at "sampler", which makes
-# our leading \b always succeed, so that form uses a plain regex_replace instead.
-projectm_patched_path(MilkdropPreset
-    ${PROJECTM_SOURCE_DIR}/src/libprojectM/MilkdropPreset/MilkdropShader.cpp
-    MILKDROPSHADER_SOURCE)
-file(READ ${MILKDROPSHADER_SOURCE} MILKDROPSHADER_CONTENT)
-if(MILKDROPSHADER_CONTENT MATCHES "samplerDeclaration\\(\"sampler")
-    patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
-        [=[samplerDeclaration("sampler(2D|3D|)(\\s+|\\().*")]=]
-        [=[samplerDeclaration(R"(\bsampler(?:2D|3D|CUBE|1D)?[ \t]+[A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*\s*;)")]=]
-        [=[Utils::EraseRegexMatches(sourcePreprocessed, "sampler", samplerDeclaration);]=]
-        [=[sourcePreprocessed = std::regex_replace(sourcePreprocessed, samplerDeclaration, "");]=]
-    )
-else()
-    patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
-        [=[std::regex("sampler(2D|3D|)(\\s+|\\().*")]=]
-        [=[samplerDeclaration]=]
-        [=[    std::smatch matches;]=]
-        [=[    std::smatch matches;
-    static const std::regex samplerDeclaration(R"(\bsampler(?:1D|2D|3D|CUBE)?[ \t]+[A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*\s*;)");]=]
-    )
-endif()
-
-# Plain texture names may also be declared with HLSL 1D/cube sampler syntax.
+# Strip complete declarations while allowing sampler parameters in shader functions. Match the
+# full source so the leading word boundary can see the characters preceding the keyword.
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
+    [=[// Only spaces and tabs may follow the keyword: "\s" would also match a line break, so a comment ending with
+// the word "sampler" would erase the whole following line of code.
+static const std::regex samplerDeclaration("sampler(2D|3D|)([ \\t]+|\\().*");]=]
+    [=[static const std::regex samplerDeclaration(R"(\bsampler(?:1D|2D|3D|CUBE)?[ \t]+[A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*\s*;)");]=]
+    [=[    // Remove previous shader declarations
+    // ToDo: Quite some presets declare a sampler_state{} struct to change the wrap mode.
+    //       The below code causes invalid syntax as it leaves part of the expression.
+    //       Leaving it in causes HLSLParser to add "sampler_XYZ = sampler2D( <unknown expression> );"
+    //       in the main() function, which is also bad...
+    Utils::EraseRegexMatches(program, "sampler", samplerDeclaration);]=]
+    [=[    program = std::regex_replace(program, samplerDeclaration, "");]=]
     [=[sampler(?:2D|3D)?]=] [=[sampler(?:1D|2D|3D|CUBE)?]=]
 )

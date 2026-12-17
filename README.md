@@ -17,6 +17,13 @@ A personal, sideloaded Android app that renders MilkDrop/projectM-style visuals 
 whatever audio is playing on the phone (YouTube, browser audio, games), using presets and
 textures loaded from external storage. Not intended for Play Store distribution.
 
+## v3 work in progress
+
+The v3.0.0 sideload build includes playback buttons and omits Notification Access.
+For the build command, see the [v3 sideload instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
+See the [changelog](CHANGELOG.md) for implemented changes and the [interface plan](Docs/MILKDROP_UI_PLAN.md)
+for the proposed welcome card, in-app tap hint, dock, side rail, and Settings layout.
+
 ## Building
 
 Requires Android SDK with NDK `27.0.12077973` and CMake `3.22.1` installed. Use JDK 17,
@@ -264,6 +271,12 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
 - **Screen-Dependent Render Mode** — fit custom waves, shapes, built-in waves, and per-vertex
   motion to full-screen coordinates, following BeatDrop's screen-dependent convention. Off by
   default for standard projectM rendering. Applies immediately and is saved across launches.
+- **Show FPS** — display the measured local frame rate over the visualizer. The counter hides
+  while Settings or the preset list is open.
+- **Multi-touch mode** — draw audio-reactive waveforms. Each finger keeps the color it receives
+  when it touches down. In Zoom &amp; Rotate mode, pinch or spread to change the preset’s zoom
+  motion and twist in the direction you want the preset to rotate. Both gestures continue past
+  their previous limits, including across full turns. Lift a finger to restore normal preset motion.
 - **Audio source**:
   - *Auto* — uses Internal when sound is available, falls back to the microphone after
     about 1.2 seconds of silence, and returns to Internal after about 100 ms of sustained
@@ -282,6 +295,15 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
   button beside the slider.
 - **FFT Shader Scaling** — 0–2; default 0.45.
 - **FFT Shader Noise Floor** — 0–1; default 0.10.
+- **Show track info (full build)** — after granting Notification Access, see the current track in the playback
+  controls. Each track or metadata change also displays a four-second announcement that shrinks
+  into the preset feedback. Turn off Show album art to use text only.
+- **Wallpaper &amp; screensaver** — open Android's live wallpaper or screensaver settings to
+  choose MilkDrop. To use one preset for both, turn on Single Visual Mode, choose a preset from
+  the list, and tap Use. Both modes share the app’s audio source, sensitivity, graphics quality,
+  frame-rate limit, and FPS counter. Audio capture depends on the Android version and permissions.
+  Opening Settings from either system picker starts at the top on a black background.
+  Touch the screensaver to interact and use Back or Exit screensaver to leave it.
 
 The audio sliders apply immediately and are saved. Audio sensitivity affects the samples
 used for visualization, while FFT scaling and noise floor adjust shader FFT output.

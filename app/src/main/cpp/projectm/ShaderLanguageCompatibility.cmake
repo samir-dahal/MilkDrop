@@ -182,26 +182,32 @@ void GLSLGenerator::OutputExpression(HLSLExpression* expression, const HLSLType*
 # Parenthesized constructors are expressions, not C-style casts. Parse them via
 # the regular expression path so postfix swizzles and indexing bind after ')'.
 patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
-    [=[        // Check for a casting operator.
-        HLSLType type;]=]
-    [=[        // Check for a casting operator.
-        const char* expressionStart = m_tokenizer.getLastPos(false);
-        HLSLType type;]=]
-    [=[                needsExpressionEndChar = expressionEndChar;
-                return ParsePartialConstructor(expression, type.baseType, type.typeName);
-            }
-            HLSLCastingExpression* castingExpression]=]
-    [=[                m_tokenizer.ReturnToPos(expressionStart);
-                m_tokenizer.Next();
-            }
-            else
+    [=[        HLSLType type;
+        bool parsedConstructor = false;
+        if (AcceptType(false, type))
+        {
+            // This is actually a type constructor like (float2(...
+            if (Accept('('))
             {
-            HLSLCastingExpression* castingExpression]=]
-    [=[            return Expect(')') && ParseExpression(castingExpression->expression);
-        }]=]
-    [=[            return Expect(')') && ParseExpression(castingExpression->expression);
-            }
-        }]=]
+                needsExpressionEndChar = expressionEndChar;
+                if (!ParsePartialConstructor(expression, type.baseType, type.typeName))
+                {
+                    return false;
+                }
+                // Continue below to also parse postfix operators, e.g. the swizzle in (float3(a, b, c).xyy * d)
+                parsedConstructor = true;]=]
+    [=[        const char* expressionStart = m_tokenizer.getLastPos(false);
+        HLSLType type;
+        if (AcceptType(false, type))
+        {
+            if (Accept('('))
+            {
+                m_tokenizer.ReturnToPos(expressionStart);
+                m_tokenizer.Next();]=]
+    [=[!parsedConstructor && !ParseExpressionList(expressionEndChar, false, expression, numArguments)]=]
+    [=[!ParseExpressionList(expressionEndChar, false, expression, numArguments)]=]
+    [=[!parsedConstructor && expressionEndChar == ')']=]
+    [=[expressionEndChar == ')']=]
 )
 
 # Function-like macros substitute tokens, including multiple statements. Do not
@@ -295,24 +301,6 @@ patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
 patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
     [=[OutputExpression(forStatement->initializationWithoutType);]=]
     [=[OutputExpressionList(forStatement->initializationWithoutType);]=]
-    [=[            m_writer.Write("clamp(");
-            OutputExpression(argument[0]);]=]
-    [=[            m_writer.Write("clamp(");
-            if (argument[0]->expressionType.baseType == HLSLBaseType_Bool)
-                OutputExpression(argument[0], &kFloatType);
-            else
-                OutputExpression(argument[0]);]=]
-    [=[            case HLSLBaseType_Float:
-            case HLSLBaseType_Float2:
-            case HLSLBaseType_Float3:
-            case HLSLBaseType_Float4:
-                m_writer.Write(", 0.0, 1.0)");]=]
-    [=[            case HLSLBaseType_Bool:
-            case HLSLBaseType_Float:
-            case HLSLBaseType_Float2:
-            case HLSLBaseType_Float3:
-            case HLSLBaseType_Float4:
-                m_writer.Write(", 0.0, 1.0)");]=]
 )
 patch_projectm_copy(Renderer src/libprojectM/Renderer/TextureManager.cpp
     [=[    Preload();]=]

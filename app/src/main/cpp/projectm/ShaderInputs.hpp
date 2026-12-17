@@ -7,3 +7,5 @@
 extern "C" PROJECTM_EXPORT void milkdrop_set_pointer(projectm_handle instance,
                                                     float x, float y,
                                                     bool down, bool released);
+
+extern "C" PROJECTM_EXPORT void milkdrop_set_touch_motion(projectm_handle instance, float zoom, float rotation);

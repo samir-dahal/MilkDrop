@@ -1,6 +1,11 @@
 package com.milkdrop.visualizer.presets
 
+import android.Manifest
+import android.content.Context
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Environment
+import androidx.core.content.ContextCompat
 import java.io.File
 
 /**
@@ -9,6 +14,7 @@ import java.io.File
  * documented fixed path (see README) is simpler than building Storage Access Framework UI.
  */
 object PresetPaths {
+    const val CACHE_FILE = "preset_list_cache.txt"
 
     private val library: PresetLibrary
         get() = PresetLibrary(File(Environment.getExternalStorageDirectory(), "MilkDropApp"))
@@ -30,6 +36,16 @@ object PresetPaths {
 
     fun ensureDirsExist() {
         library.ensureDirsExist()
+    }
+
+    fun hasAccess(context: Context): Boolean = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> Environment.isExternalStorageManager()
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.M ->
+            ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED &&
+                ContextCompat.checkSelfPermission(context, Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+        else -> true
     }
 
     /**

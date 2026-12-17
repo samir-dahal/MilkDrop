@@ -33,6 +33,8 @@ val castReceiverAppId = providers.gradleProperty("milkdropCastReceiverAppId")
 require(castReceiverAppId.isEmpty() || castReceiverAppId.matches(Regex("[0-9A-F]{8}"))) {
     "milkdropCastReceiverAppId must be an 8-digit hexadecimal Google Cast application ID"
 }
+val sideloadBuild = providers.gradleProperty("milkdropSideload").orNull == "true"
+val sideloadVersionName = "3.0.0"
 
 android {
     namespace = "com.milkdrop.visualizer"
@@ -45,6 +47,11 @@ android {
         targetSdk = 35
         versionCode = 5
         versionName = "2.2.0"
+        if (sideloadBuild) {
+            versionCode = 6
+            versionName = sideloadVersionName
+        }
+        buildConfigField("boolean", "HAS_NOTIFICATION_ACCESS", (!sideloadBuild).toString())
         buildConfigField("String", "PROJECTM_VERSION", "\"$projectmVersion\"")
         buildConfigField("String", "PROJECTM_EVAL_VERSION", "\"$projectmEvalVersion\"")
         buildConfigField("String", "PROJECTM_COMMIT", "\"$projectmCommit\"")
@@ -74,6 +81,14 @@ android {
             // Personal sideloaded app: sign release with the local debug key so the optimized APK
             // installs directly. Switch to a real keystore before distributing it anywhere.
             signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+
+    sourceSets {
+        if (!sideloadBuild) {
+            getByName("debug").manifest.srcFile("src/notificationAccess/AndroidManifest.xml")
+            getByName("release").manifest.srcFile("src/notificationAccess/AndroidManifest.xml")
+            getByName("main").java.srcDir("src/notificationAccess/java")
         }
     }
 

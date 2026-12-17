@@ -211,8 +211,8 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomShape.cp
     [=[void CustomShape::CompileCodeAndRunInitExpressions()
 {
     m_perFrameContext.localWaveVariables =
-        milkdrop::FindLocalWaveVariables(m_presetState.customShapeInitCode[m_index]) |
-        milkdrop::FindLocalWaveVariables(m_presetState.customShapePerFrameCode[m_index]);]=]
+        milkdrop::FindLocalWaveVariables(m_presetState.customShapeInitCode[m_index].Code()) |
+        milkdrop::FindLocalWaveVariables(m_presetState.customShapePerFrameCode[m_index].Code());]=]
     [=[    m_enabled = parsedFile.GetBool(shapecodePrefix + "enabled", m_enabled);]=]
     [=[    m_enabled = parsedFile.GetBool(shapecodePrefix + "enabled", m_enabled);
     m_drawsInBackground = parsedFile.GetBool(shapecodePrefix + "bDrawBack", false);]=]
@@ -227,10 +227,10 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomWaveform
     [=[void CustomWaveform::CompileCodeAndRunInitExpressions(const PerFrameContext& presetPerFrameContext)
 {
     m_perFrameContext.localWaveVariables =
-        milkdrop::FindLocalWaveVariables(m_presetState.customWaveInitCode[m_index]) |
-        milkdrop::FindLocalWaveVariables(m_presetState.customWavePerFrameCode[m_index]);
+        milkdrop::FindLocalWaveVariables(m_presetState.customWaveInitCode[m_index].Code()) |
+        milkdrop::FindLocalWaveVariables(m_presetState.customWavePerFrameCode[m_index].Code());
     m_perPointContext.localWaveVariables =
-        milkdrop::FindLocalWaveVariables(m_presetState.customWavePerPointCode[m_index]);]=]
+        milkdrop::FindLocalWaveVariables(m_presetState.customWavePerPointCode[m_index].Code());]=]
     [=[void CustomWaveform::InitPerPointEvaluationVariables()
 {]=]
     [=[void CustomWaveform::InitPerPointEvaluationVariables()
@@ -258,9 +258,9 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropPreset
     [=[void MilkdropPreset::CompileCodeAndRunInitExpressions()
 {
     m_perFrameContext.localWaveVariables =
-        milkdrop::FindLocalWaveVariables(m_state.perFrameInitCode) |
-        milkdrop::FindLocalWaveVariables(m_state.perFrameCode);
-    m_perPixelContext.localWaveVariables = milkdrop::FindLocalWaveVariables(m_state.perPixelCode);]=]
+        milkdrop::FindLocalWaveVariables(m_state.perFrameInitCode.Code()) |
+        milkdrop::FindLocalWaveVariables(m_state.perFrameCode.Code());
+    m_perPixelContext.localWaveVariables = milkdrop::FindLocalWaveVariables(m_state.perPixelCode.Code());]=]
     [=[    // y-flip the previous frame]=]
     [=[    for (auto& shape : m_customShapes)
     {

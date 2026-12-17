@@ -193,19 +193,16 @@ patch_projectm_source(hlslparser vendor/hlslparser/src/HLSLParser.cpp
 # GLSL ES. hlslparser already renames GLSL-only reserved words; add the built-in function names it
 # shares with HLSL, but keep calls to them as they are (GLSL doesn't allow user functions with
 # those names, so a call by that name is always the built-in).
-# Its "mult" helper (stands in for "*", returning 0 for 0 * NaN like Direct3D) returned float for
-# int * int, where HLSL gives int ("mult(0, n) / 2" then mixed float and int), and had no ivec
-# overloads.
 patch_projectm_source(hlslparser vendor/hlslparser/src/GLSLGenerator.h
-    "s_numReservedWords = 9;" "s_numReservedWords = 9 + 24;"
+    "s_numReservedWords = 10;" "s_numReservedWords = 12 + 24;"
 )
 patch_projectm_source(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
-    [=[		"main",]=]
-    [=[		"main",
+    [=[        "sample",]=]
+    [=[        "sample", "smooth", "active",
         // GLSL built-in functions; must stay last (see kFirstBuiltinFunctionWord).
         "cross", "dot", "length", "distance", "normalize", "reflect", "refract", "step", "sign", "min", "max", "clamp", "pow", "exp", "log", "sqrt", "abs", "floor", "ceil", "sin", "cos", "tan", "radians", "degrees",]=]
     [=[const char* GLSLGenerator::s_reservedWord[] =]=]
-    [=[static const int kFirstBuiltinFunctionWord = 9;
+    [=[static const int kFirstBuiltinFunctionWord = 12;
 const char* GLSLGenerator::s_reservedWord[] =]=]
     [=[OutputIdentifier(functionName);]=]
     [=[bool isBuiltinFunctionCall = false;
@@ -381,6 +378,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/ShapeBatching.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/BetaPresetFeatures.cmake)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/CustomTransitions.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/TouchColors.cmake)
 
 find_library(log-lib log)
 target_link_libraries(projectM PRIVATE ${log-lib})

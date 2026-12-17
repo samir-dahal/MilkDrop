@@ -15,6 +15,8 @@ struct ShaderInputValues
     float clickY{0.0f};
     bool down{false};
     bool pressed{false};
+    float touchZoom{1.0f};
+    float touchRotation{0.0f};
     int year{}, month{}, day{}, weekday{};
     int hour{}, minute{}, second{}, milliseconds{};
     double totalSeconds{};
@@ -56,6 +58,13 @@ public:
         m_values.pressed = m_pendingPress;
         m_pendingPress = false;
         UpdateClock(m_values);
+    }
+
+    void SetTouchMotion(float zoom, float rotation)
+    {
+        const std::lock_guard<std::mutex> lock(m_mutex);
+        m_values.touchZoom = zoom;
+        m_values.touchRotation = rotation;
     }
 
     ShaderInputValues Snapshot()

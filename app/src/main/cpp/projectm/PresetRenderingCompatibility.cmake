@@ -1,9 +1,8 @@
 # Declaration cleanup must never match words inside comments. In particular,
-# "// apply the main sampler" used to consume the following texture lookup,
-# because the declaration regex permits a newline after the word sampler.
+# Keep comment text out of both sampler and texsize cleanup.
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
     [=[    // Remove previous shader declarations]=]
-    [=[    sourcePreprocessed = Utils::StripComments(sourcePreprocessed);
+    [=[    program = Utils::StripComments(program);
 
     // Remove previous shader declarations]=]
 )

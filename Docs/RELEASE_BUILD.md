@@ -157,6 +157,20 @@ Presets and textures must be supplied separately.
 Native code is optimized in both variants, but debug remains debuggable. Debugger attachment,
 logging and build differences can affect performance; identical FPS is not guaranteed.
 
+## v3 sideload build (work in progress)
+
+```powershell
+.\gradlew.bat :app:assembleDebug :app:lintDebug -PmilkdropSideload=true
+```
+
+This option builds the v3.0.0 sideload APK with playback buttons, Live Wallpaper, Daydream,
+and touch gestures. Automatic track info and artwork are available in the full build through
+Notification Access. The sideload manifest omits the notification listener service.
+
+The APK supports Android 5.0 and newer and uses the same application ID. A matching signing key
+allows an in-place update. Gradle writes the APK to `app/build/outputs/apk/debug/app-debug.apk`.
+Copy it to a separate filename before building the full variant from the same directory.
+
 ## Troubleshooting
 
 Check `gradlew --version` for the JVM Gradle actually uses, and verify the SDK path and

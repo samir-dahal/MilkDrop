@@ -144,15 +144,29 @@ Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeSetScreenDependentRende
 
 JNIEXPORT void JNICALL
 Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeAddTouch(
-    JNIEnv*, jobject, jlong handlePtr, jint id, jfloat x, jfloat y, jfloat size, jfloat pressure) {
+    JNIEnv*, jobject, jlong handlePtr, jint color, jfloat x, jfloat y, jfloat size, jfloat pressure) {
     auto* handle = reinterpret_cast<BridgeHandle*>(handlePtr);
-    if (handle && handle->projectM) projectm_touch_add(handle->projectM, id, x, y, size, pressure);
+    if (handle && handle->projectM) projectm_touch_add(handle->projectM, color, x, y, size, pressure);
+}
+
+JNIEXPORT void JNICALL
+Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeSetTouchMotion(
+        JNIEnv*, jobject, jlong handlePtr, jfloat zoom, jfloat rotation) {
+    milkdrop_set_touch_motion(AsHandle(handlePtr)->projectM, zoom, rotation);
 }
 
 extern "C" JNIEXPORT void JNICALL
-Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeRenderFrame(JNIEnv*, jobject, jlong handlePtr) {
+Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeRenderFrame(
+        JNIEnv*, jobject, jlong handlePtr, jint framebuffer) {
     projectm_handle projectM = AsHandle(handlePtr)->projectM;
-    SafeCall([&] { projectm_opengl_render_frame(projectM); });
+    SafeCall([&] { projectm_opengl_render_frame_fbo(projectM, static_cast<uint32_t>(framebuffer)); });
+}
+
+JNIEXPORT void JNICALL
+Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeBurnTexture(
+        JNIEnv*, jobject, jlong handlePtr, jint texture, jint width, jint height) {
+    auto projectM = AsHandle(handlePtr)->projectM;
+    SafeCall([&] { projectm_opengl_burn_texture(projectM, static_cast<uint32_t>(texture), 0, 0, width, height); });
 }
 
 JNIEXPORT void JNICALL

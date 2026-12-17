@@ -8,15 +8,57 @@ import android.media.projection.MediaProjection
 import android.os.IBinder
 import androidx.core.content.ContextCompat
 
-/** Activity-owned binding; no static Activity references or persisted consent tokens. */
-class PlaybackAudioSession(private val context: Context) {
+/** Owns the system-granted capture session while either visualizer host can use it. */
+internal object PlaybackAudioAccess {
+    private var session: PlaybackAudioSession? = null
+    var projection: MediaProjection? = null
+        private set
+    val connecting get() = session != null && projection == null
+    private val listeners = mutableSetOf<() -> Unit>()
+    private val endedListeners = mutableSetOf<() -> Unit>()
+
+    fun addListener(listener: () -> Unit) { listeners.add(listener) }
+    fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
+    fun addEndedListener(listener: () -> Unit) { endedListeners.add(listener) }
+    fun removeEndedListener(listener: () -> Unit) { endedListeners.remove(listener) }
+
+    fun open(context: Context, code: Int, data: Intent) {
+        close()
+        val next = PlaybackAudioSession(context.applicationContext)
+        session = next
+        next.open(code, data, ready = {
+            if (session === next) {
+                projection = it
+                notifyChanged()
+            }
+        }, ended = {
+            if (session === next) {
+                session = null
+                projection = null
+                endedListeners.toList().forEach { it() }
+                notifyChanged()
+            }
+        })
+    }
+
+    fun close() {
+        val current = session ?: return
+        session = null
+        projection = null
+        notifyChanged()
+        current.close()
+    }
+
+    private fun notifyChanged() = listeners.toList().forEach { it() }
+}
+
+private class PlaybackAudioSession(private val context: Context) {
     private var connection: ServiceConnection? = null
     private var binder: PlaybackProjectionService.SessionBinder? = null
     var active = false
         private set
 
     fun open(code: Int, data: Intent, ready: (MediaProjection) -> Unit, ended: () -> Unit) {
-        close()
         val service = Intent(context, PlaybackProjectionService::class.java)
         val link = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName, value: IBinder) {
@@ -52,6 +94,6 @@ class PlaybackAudioSession(private val context: Context) {
         if (link != null) {
             try { context.unbindService(link) } catch (_: IllegalArgumentException) { }
         }
-        context.stopService(Intent(context, PlaybackProjectionService::class.java))
+        if (link != null) context.stopService(Intent(context, PlaybackProjectionService::class.java))
     }
 }

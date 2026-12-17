@@ -30,6 +30,11 @@ patch_projectm_source(projectM_main src/libprojectM/ProjectM.hpp
     void SetShaderPointer(float x, float y, bool down, bool released)
     {
         m_shaderInputs.SetPointer(x, y, down, released);
+    }
+
+    void SetTouchMotion(float zoom, float rotation)
+    {
+        m_shaderInputs.SetTouchMotion(zoom, rotation);
     }]=]
     [=[private:]=]
     [=[private:
@@ -57,6 +62,15 @@ projectm_patched_path(projectM_main ${PROJECTM_SOURCE_DIR}/src/libprojectM/Proje
 set_source_files_properties(${INPUT_WRAPPER_CPP} TARGET_DIRECTORY projectM_main PROPERTIES COMPILE_DEFINITIONS projectM_api_EXPORTS)
 target_sources(projectM_main PRIVATE ${CMAKE_CURRENT_LIST_DIR}/ShaderInputs.cpp)
 set_source_files_properties(${CMAKE_CURRENT_LIST_DIR}/ShaderInputs.cpp TARGET_DIRECTORY projectM_main PROPERTIES COMPILE_DEFINITIONS projectM_api_EXPORTS)
+
+# Apply the gesture to the final per-vertex motion after the preset's equations.
+# Each frame starts with the preset's own zoom and rot, including after a release.
+patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerPixelMesh.cpp
+    [=[            vertex++;]=]
+    [=[            curZoomRotWarp.zoom *= presetState.renderContext.shaderInputs.touchZoom;
+            curZoomRotWarp.rot += presetState.renderContext.shaderInputs.touchRotation;
+            vertex++;]=]
+)
 
 foreach(INPUT_CLASS IN ITEMS PerFrameContext PerPixelContext WaveformPerFrameContext WaveformPerPointContext ShapePerFrameContext)
     patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/${INPUT_CLASS}.hpp

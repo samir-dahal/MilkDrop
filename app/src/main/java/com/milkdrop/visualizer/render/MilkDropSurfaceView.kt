@@ -130,6 +130,7 @@ class MilkDropSurfaceView(
      * Must run after layout, since it needs the view's actual on-screen size.
      */
     fun setResolutionScale(scale: Float) {
+        if (resolutionScale == scale) return
         resolutionScale = scale
         post { applyResolutionScale() }
     }

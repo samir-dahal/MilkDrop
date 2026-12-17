@@ -1,12 +1,23 @@
 package com.milkdrop.visualizer.settings
 
 import android.content.Context
+import android.content.SharedPreferences
 import com.milkdrop.visualizer.audio.AudioInput
 
 /** Persists the overlay's toggle states (everything except momentary actions like Media) and the last preset across launches. */
 class AppSettings(context: Context) {
 
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun addListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.registerOnSharedPreferenceChangeListener(listener)
+
+    fun removeListener(listener: SharedPreferences.OnSharedPreferenceChangeListener) =
+        prefs.unregisterOnSharedPreferenceChangeListener(listener)
+
+    var welcomeCompleted: Boolean
+        get() = prefs.getBoolean("welcome_completed", false)
+        set(value) = prefs.edit().putBoolean("welcome_completed", value).apply()
 
     var swipeGesturesEnabled: Boolean
         get() = prefs.getBoolean("swipe_gestures_enabled", true)
@@ -58,9 +69,35 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_SCREEN_DEPENDENT_RENDERING, false)
         set(value) = prefs.edit().putBoolean(KEY_SCREEN_DEPENDENT_RENDERING, value).apply()
 
-    var fingerDrawingEnabled: Boolean
-        get() = prefs.getBoolean(KEY_FINGER_DRAWING, false)
-        set(value) = prefs.edit().putBoolean(KEY_FINGER_DRAWING, value).apply()
+    var touchMode: TouchMode
+        get() = TouchMode.entries.firstOrNull { it.name == prefs.getString("touch_mode", null) }
+            ?: if (prefs.getBoolean(KEY_FINGER_DRAWING, false)) TouchMode.DRAW else TouchMode.OFF
+        set(value) = prefs.edit().putString("touch_mode", value.name).remove(KEY_FINGER_DRAWING).apply()
+
+    var showFps: Boolean
+        get() = prefs.getBoolean("show_fps", false)
+        set(value) = prefs.edit().putBoolean("show_fps", value).apply()
+
+    var showTrackInfo: Boolean
+        get() = prefs.getBoolean("show_track_info", false)
+        set(value) = prefs.edit().putBoolean("show_track_info", value).apply()
+
+    var showAlbumArt: Boolean
+        get() = prefs.getBoolean("show_album_art", true)
+        set(value) = prefs.edit().putBoolean("show_album_art", value).apply()
+
+    val ambientPresetPath: String?
+        get() = prefs.getString("ambient_preset_path", null)
+
+    var ambientSingleVisual: Boolean
+        get() = ambientPresetPath != null && prefs.getBoolean("ambient_single_visual", false)
+        set(value) = prefs.edit().putBoolean("ambient_single_visual", value).apply()
+
+    /** A selection only becomes active when the user confirms it. */
+    fun useAmbientPreset(path: String) {
+        prefs.edit().putString("ambient_preset_path", path)
+            .putBoolean("ambient_single_visual", true).apply()
+    }
 
     var qualityIndex: Int
         get() {

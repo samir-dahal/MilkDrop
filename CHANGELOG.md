@@ -2,6 +2,21 @@
 
 All notable changes to this app. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - v3.0.0 work in progress
+
+- Add a sideload build that omits Notification Access and keeps playback buttons,
+  Android 5.0 support, and 32-bit and 64-bit ARM and x86 builds.
+- Add a first-run welcome dialog, playback controls, and an optional FPS counter
+  with spacing below Cast. Add optional track info and album artwork in the full build.
+- Add Live Wallpaper and an interactive Daydream screensaver, including a shared
+  single-preset picker and shared audio, graphics, and FPS settings. System Settings
+  entry points open at the top on a black background.
+- Keep a stable color for each drawing finger. Apply uncapped pinch and twist to
+  the preset’s zoom and rotation and restore its normal motion when a finger lifts.
+- Restore the main visualizer’s capture lifecycle and microphone fallback.
+  Clear the stereo setting when Android ends the capture session.
+- Update projectM and adapt MilkDrop’s preset parser and shader compatibility patches.
+
 ## [2.2.0] - 2026-11-27
 
 ### Changed
