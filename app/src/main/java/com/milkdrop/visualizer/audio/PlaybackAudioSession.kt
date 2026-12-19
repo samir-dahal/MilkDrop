@@ -16,6 +16,12 @@ internal object PlaybackAudioAccess {
     val connecting get() = session != null && projection == null
     private val listeners = mutableSetOf<() -> Unit>()
     private val endedListeners = mutableSetOf<() -> Unit>()
+    private val hosts = mutableSetOf<Any>()
+
+    fun setHostActive(host: Any, active: Boolean) {
+        if (active) hosts.add(host) else hosts.remove(host)
+        if (hosts.isEmpty()) close()
+    }
 
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
     fun removeListener(listener: () -> Unit) { listeners.remove(listener) }
@@ -23,6 +29,7 @@ internal object PlaybackAudioAccess {
     fun removeEndedListener(listener: () -> Unit) { endedListeners.remove(listener) }
 
     fun open(context: Context, code: Int, data: Intent) {
+        if (hosts.isEmpty()) return
         close()
         val next = PlaybackAudioSession(context.applicationContext)
         session = next
@@ -87,7 +94,8 @@ private class PlaybackAudioSession(private val context: Context) {
     }
 
     fun close() {
-        binder?.clearListener(); binder = null
+        binder?.stopCapture()
+        binder = null
         val link = connection
         connection = null
         active = false

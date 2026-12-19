@@ -1,30 +1,75 @@
-# MilkDrop interface plan
+# MilkDrop v3 interface plan
 
-Keep the visualizer full screen and bring controls into view on demand. The projectM Pro references illustrate which things people want to reach quickly, especially the active preset, playback, and graphics settings. Use MilkDrop’s own layout, colors, and icon prompts.
+## Visual direction
 
-## Startup and first use
+Keep the preset full screen. Use graphite panels, a mint accent for active controls, and a quiet border to frame the interface. Add a low-opacity scrim behind the controls over bright visuals for consistent contrast. Let the preset supply the strongest colors.
 
-- Show a compact MilkDrop welcome card over the visualizer on first launch. Cover tap to reveal controls, swipes for preset navigation, and the two touch modes. On TV, use the same card with OK and D-pad instructions.
-- After Continue and any Android permission dialogs, briefly show a centered in-app hint over the running visual. Use “Tap to show controls” on touch devices and “Press OK to show controls” on TV. Dismiss it when controls open or after a short timeout.
-- On later launches, go straight to the last preset when available. Show progress while the library is loading.
+Start with these colors and tune them on a device.
 
-## Visualizer
+| Role | Color |
+| --- | --- |
+| App background | `#101318` |
+| Panel | `#1B222B` |
+| Primary text | `#F3F6F7` |
+| Secondary text | `#B7C2C9` |
+| Accent and focus | `#80E0C1` |
+| Text on accent | `#102019` |
 
-- **Portrait** · Place a compact dock along the lower edge. Its first row shows the active preset as a button that opens the library at that entry, with favourite and lock actions beside it. Place playback controls in a second row and show the track title and artwork when enabled in the full build.
-- **Landscape and TV** · Put the preset and playback actions in a side rail with a consistent vertical focus order. Leave the picture readable behind the rail and use a solid high-contrast focus outline that survives bright presets.
-- **Immersive view** · Keep tap to reveal controls and the existing remote shortcuts. Keep the optional FPS display near the upper edge. Give the temporary track announcement its own space in the visual, where it can shrink into the preset feedback over four seconds.
-- **Appearance** · Use graphite panels, a restrained sea-glass accent, compact typography, and short corners. Let the moving preset supply the strongest colors. Use the same focus treatment for touch, keyboard, and TV navigation.
+Use the Android system typeface, sentence-case labels, and a readable preset title. Carry the same icon style and spacing through the dock, library, and Settings.
 
-## Library and Settings
+### Color customization
 
-- Keep the library search visible and preserve query, favourites filter, list position, and remote focus when returning to the visualizer. Show the selected preset and its available actions in the same row.
-- Use the same Settings layout from the app, Live Wallpaper, and Daydream. System entry points start at the top on a black background. Group controls into Visuals, Audio, Input, Displays, and Wallpaper &amp; screensaver. Keep Show FPS directly below Screen-Dependent Render Mode. In the full build, place track info and album art together with a single Notification Access entry. The sideload build shows playback buttons.
-- Use the library to choose a single wallpaper or screensaver preset. Put the candidate name beside Cancel and Use, then return to the same settings row. Android handles preview and confirmation when setting a wallpaper.
-- Explain gestures and permission-dependent features in context. A short Controls help page can cover touch and remote shortcuts together.
+Add **Settings → Appearance** with a live preview of the dock, a switch, and TV focus. Keep **Graphite + Mint** as the default. Offer a small set of matching palettes such as Slate + Sky, Graphite + Amber, and Plum + Lilac, plus **Custom accent** and **Restore defaults**.
 
-## Accessibility and rollout
+For a custom accent, offer an accessible swatch grid and an optional hex field with a visible color preview. Use the accent for selected controls and highlights. Derive a readable text color for filled controls and use a contrasting outline for keyboard and TV focus when the accent is too close to the panel color.
 
-1. Establish reusable XML view styles and colors with the current AndroidX dependencies and API 21 minimum. Test large text, narrow portrait, and landscape before moving controls.
-2. Move the dock and library actions. Give each interactive target at least 48 dp, label icon-only controls, expose toggle and selection states, and preserve focus when a sheet closes. Ensure D-pad, OK, and Back can reach and dismiss every screen without gestures.
-3. Group settings. Verify contrast over representative dark and bright presets, focus order with TalkBack and a TV remote, and disabled album-art state when track info is off. Honor the system animation preference when adding motion to the chrome.
-4. Verify on an Android 5 GLES 3 device or emulator and on a current phone. Check phone and TV entry points, permission denial, rotation, reopening the app, cast playback, wallpaper preview and return, and touch inside the interactive screensaver.
+Offer **High contrast** as a separate toggle with opaque panels and stronger outlines. Apply the saved palette across the app, including system-launched wallpaper and Daydream Settings. Keep the preset's colors independent of the UI theme. Use the same theme controls on Android 5 and newer.
+
+## Startup and the controls hint
+
+1. On first launch, show a compact **Welcome to MilkDrop** card. Explain three actions with an icon and a short label. Tap for controls, swipe for presets, and use two fingers for the selected touch mode. On TV, use OK and D-pad instructions.
+2. **Continue** starts the existing Android permission flow. When it finishes and the visualizer is ready, show a centered in-app hint that says **Tap to show controls**. On TV it says **Press OK to show controls**.
+3. Dismiss the hint when controls open or after a short timeout. Keep the same instructions in **Settings → Controls help**. Later launches resume the last available preset. During a library scan, show a compact loading status.
+
+## Dock and side rail
+
+- **Portrait** · Open a bottom dock with a tappable preset title, favourite and lock actions, and a second row for previous track, play or pause, and next track. Put Library and Settings within one tap. Keep Cast and the optional FPS counter near the top with visible separation.
+- **Landscape and TV** · Use a side rail with the same actions. Start TV focus on the active preset. Move down the rail in reading order and restore focus to the control that opened a panel. Back closes the topmost panel before returning to the visualizer.
+- **Full build** · Show track info and artwork in the dock when enabled. Keep the existing temporary track announcement clear of playback controls. The sideload build shows playback buttons and omits Notification Access.
+- **Motion** · Reveal controls with a short fade and small slide, around 160–200 ms. Keep motion on the panels, with a steady visualizer underneath. Use immediate state changes when system animations are disabled. Keep the UI responsive while presets load.
+
+## Preset library
+
+Keep search and the All and Favourites filters visible while the list scrolls. Tapping the active preset opens the library at that entry. Preserve the query, filter, scroll position, and focus when returning. Mark the current preset with an icon and a text or accessibility state so it stays recognizable without color.
+
+Reuse the library for wallpaper and screensaver selection. Show the candidate preset above **Cancel** and **Use**. After confirmation, return to the same Settings row. Android handles wallpaper preview and confirmation.
+
+## Settings
+
+Use one scrollable layout with a persistent header and clear group labels.
+
+| Group | Contents |
+| --- | --- |
+| Visuals | Preset timing, transitions, render quality, mesh, screen-dependent rendering, and FPS |
+| Audio | Capture source, stereo capture, sensitivity, and FFT tuning |
+| Controls | Touch mode, swipe gestures, playback preferences, and Controls help |
+| Appearance | Palette, custom accent, high contrast, and a live preview |
+| Displays | Cast and wireless display |
+| Wallpaper & screensaver | System launch actions, Single Visual Mode, and selected preset |
+
+Show the current value beside rows that open a picker. Keep switches for on or off settings and the existing Android capture consent flow. Put engine diagnostics at the end. Use this same screen from Live Wallpaper and Daydream, opening at the top on a black background.
+
+## Accessibility checks
+
+- Use at least 48 dp for touch targets. Let controls wrap or stack at large text sizes, including in narrow portrait.
+- Label icon-only actions for TalkBack. Announce toggle and selection states. Keep focus order predictable across panels and make each action reachable with D-pad, OK, and Back.
+- Check text and focus contrast over bright, dark, and fast-moving presets. Use an outline and a shape or icon for focus and selection.
+- Keep gesture shortcuts optional for navigation. Provide visible controls and Controls help so discovery and navigation work with TalkBack, a keyboard, and a TV remote.
+
+## Implementation order
+
+1. Establish reusable Android XML styles, colors, focus indicators, and window inset handling. Keep the Android 5.0 minimum.
+2. Build the first-run card, controls hint, and help entry. Verify the hint appears after permission dialogs.
+3. Build the dock and side rail, then wire in preset-library state restoration and playback controls.
+4. Regroup Settings and verify app, wallpaper, and Daydream entry points.
+5. Test Android 5 on a GLES 3 device or emulator and a current Android phone. Cover large text, TalkBack, TV focus, rotation, reduced motion, permission denial, Cast, wallpaper preview, and interactive Daydream.

@@ -1,9 +1,6 @@
 package com.milkdrop.visualizer.render
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.Typeface
 import android.opengl.GLES30.*
 import android.opengl.GLUtils
 import android.util.Log
@@ -30,8 +27,6 @@ internal class VisualPresentation {
     private var trackStartedAt = 0L
     private var windowWidth = 0
     private var windowHeight = 0
-    private var fpsTexture = 0
-    private var fpsValue = 0
 
     fun setTrack(bitmap: Bitmap?, now: Long) {
         clearTrack()
@@ -67,11 +62,10 @@ internal class VisualPresentation {
         return target
     }
 
-    fun render(handle: Long, width: Int, height: Int, target: Int, fps: Int, now: Long) {
+    fun render(handle: Long, width: Int, height: Int, target: Int, now: Long) {
         ProjectMBridge.nativeRenderFrame(handle, target)
         if (trackTexture != 0) drawTrack(handle, target, windowWidth, windowHeight, now)
         if (target != 0) drawScene(width, height)
-        if (fps > 0 && prepareProgram()) drawFps(width, height, fps)
     }
 
     private fun drawTrack(handle: Long, target: Int, width: Int, height: Int, now: Long) {
@@ -105,37 +99,6 @@ internal class VisualPresentation {
         glDisable(GL_BLEND)
         setSampleTransform(1f, 0f, 0f, 1f)
         drawQuad(sceneTexture, 1f, 1f, 1f)
-    }
-
-    private fun drawFps(width: Int, height: Int, fps: Int) {
-        if (fpsTexture == 0 || fpsValue != fps) {
-            if (fpsTexture == 0) fpsTexture = newTexture()
-            glActiveTexture(GL_TEXTURE0)
-            glBindTexture(GL_TEXTURE_2D, fpsTexture)
-            val bitmap = Bitmap.createBitmap(120, 40, Bitmap.Config.ARGB_8888)
-            bitmap.eraseColor(0xcc101010.toInt())
-            val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = android.graphics.Color.WHITE
-                typeface = Typeface.MONOSPACE
-                textAlign = Paint.Align.CENTER
-                textSize = 23f
-            }
-            Canvas(bitmap).drawText("$fps FPS", 60f, 28f, paint)
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, bitmap, 0)
-            bitmap.recycle()
-            fpsValue = fps
-        }
-        val badgeWidth = minOf(width, height) * 0.19f
-        val x = badgeWidth / width
-        val y = badgeWidth / (3f * height)
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0)
-        glViewport(0, 0, width, height)
-        glEnable(GL_BLEND)
-        glBlendEquation(GL_FUNC_ADD)
-        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA)
-        setSampleTransform(1f, 0f, 0f, -1f)
-        drawQuad(fpsTexture, x, y, 1f, 1f - 1.24f * x, 1f - 1.72f * y)
-        glDisable(GL_BLEND)
     }
 
     private fun setSampleTransform(xx: Float, yx: Float, xy: Float, yy: Float) {
@@ -261,8 +224,6 @@ internal class VisualPresentation {
 
     fun release() {
         clearTrack()
-        if (fpsTexture != 0) glDeleteTextures(1, intArrayOf(fpsTexture), 0)
-        fpsTexture = 0
         windowWidth = 0
         windowHeight = 0
         releaseScene()

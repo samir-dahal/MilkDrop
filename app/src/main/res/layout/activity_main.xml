@@ -29,7 +29,9 @@
     <LinearLayout
         android:id="@+id/castStatus"
         android:layout_width="match_parent"
-        android:layout_height="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:layout_margin="28dp"
         android:background="@android:color/black"
         android:gravity="center"
         android:orientation="vertical"
@@ -48,219 +50,299 @@
             android:layout_marginTop="16dp" android:maxWidth="440dp" android:gravity="center"
             android:text="@string/cast_control_message" android:textColor="@color/overlay_content_secondary"
             android:textSize="16sp" />
+        <Button
+            android:id="@+id/btnStopCast"
+            style="@style/SettingAction"
+            android:layout_width="wrap_content"
+            android:layout_marginTop="16dp"
+            android:paddingHorizontal="18dp"
+            android:text="@string/cast_stop" />
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/btnCast"
-        android:layout_width="wrap_content"
+    <FrameLayout
+        android:id="@+id/topUtilities"
+        android:layout_width="match_parent"
         android:layout_height="48dp"
-        android:layout_gravity="top|end"
-        android:layout_margin="16dp"
-        android:paddingLeft="16dp" android:paddingRight="16dp"
-        android:gravity="center"
+        android:layout_gravity="top"
+        android:clipChildren="false">
+
+        <TextView
+            android:id="@+id/fpsBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end|center_vertical"
+            android:fontFamily="monospace"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:paddingTop="5dp"
+            android:paddingBottom="5dp"
+            android:textSize="13sp"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/btnCast"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_gravity="end|center_vertical"
+            android:clickable="true"
+            android:contentDescription="@string/cast_start"
+            android:focusable="true"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingEnd="12dp"
+            android:visibility="invisible">
+
+            <ImageView
+                android:id="@+id/castButtonIcon"
+                android:layout_width="22dp"
+                android:layout_height="22dp"
+                android:importantForAccessibility="no"
+                app:srcCompat="@drawable/ic_cast" />
+
+            <TextView
+                android:id="@+id/castButtonLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:importantForAccessibility="no"
+                android:text="@string/cast_start"
+                android:textSize="14sp" />
+        </LinearLayout>
+    </FrameLayout>
+
+    <LinearLayout
+        android:id="@+id/presetHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:background="@drawable/cast_button_background"
-        android:focusable="true"
-        android:clickable="true"
-        android:visibility="gone"
-        android:contentDescription="@string/cast_start">
-        <ImageView android:id="@+id/castButtonIcon" android:layout_width="24dp"
-            android:layout_height="24dp" android:importantForAccessibility="no"
-            app:srcCompat="@drawable/ic_cast" />
-        <TextView android:id="@+id/castButtonText" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:layout_marginStart="8dp"
-            android:text="@string/cast_start" android:textColor="@color/overlay_content"
-            android:textSize="16sp" android:importantForAccessibility="no" />
+        android:paddingHorizontal="8dp"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/currentPresetLabel"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:gravity="start|center_vertical"
+            android:maxLines="2"
+            android:minHeight="48dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:text="@string/preset_none_selected"
+            android:textSize="16sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnHoldPreset"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:contentDescription="@string/preset_hold"
+            android:padding="12dp"
+            android:src="@drawable/ic_preset_lock"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Plain shadowed text rather than a badge or panel, so it doesn't box off part of the visual.
-         Shows the current preset's name, or a status message while presets load. -->
     <TextView
-        android:id="@+id/fpsBadge"
+        android:id="@+id/controlsHint"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="top|end"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="12dp"
-        android:background="@color/overlay_bar"
-        android:fontFamily="monospace"
-        android:paddingStart="10dp"
-        android:paddingEnd="10dp"
-        android:paddingTop="5dp"
-        android:paddingBottom="5dp"
-        android:textColor="@color/overlay_content"
-        android:textSize="13sp"
-        android:visibility="gone" />
-
-    <TextView
-        android:id="@+id/presetStatus"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_gravity="top|center_horizontal"
-        android:layout_marginHorizontal="24dp"
+        android:layout_gravity="center"
+        android:layout_margin="24dp"
+        android:padding="16dp"
         android:gravity="center"
-        android:maxLines="2"
-        android:ellipsize="end"
-        android:text="@string/presets_loading"
         android:textColor="@color/overlay_content"
-        android:textSize="15sp"
-        android:shadowColor="#CC000000"
-        android:shadowRadius="6"
-        android:shadowDy="1"
+        android:textSize="16sp"
+        android:accessibilityLiveRegion="polite"
         android:visibility="gone" />
 
-    <!-- Portrait: preset controls above the media keys. Landscape (set in code, since rotation
-         doesn't recreate the activity): one row, preset controls | media keys. -->
-    <LinearLayout
-        android:id="@+id/controlBar"
+    <ScrollView
+        android:id="@+id/dockContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:background="@color/overlay_bar"
-        android:paddingLeft="8dp" android:paddingRight="8dp"
-        android:paddingTop="6dp" android:paddingBottom="6dp"
-        android:visibility="gone">
-
+        android:scrollbarStyle="insideInset"
+        android:clipToPadding="false">
         <LinearLayout
-            android:id="@+id/trackInfo"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="6dp"
-            android:gravity="center"
-            android:orientation="horizontal"
-            android:visibility="gone">
-
-            <ImageView
-                android:id="@+id/trackArtwork"
-                android:layout_width="42dp"
-                android:layout_height="42dp"
-                android:layout_marginEnd="10dp"
-                android:importantForAccessibility="no"
-                android:scaleType="fitCenter" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/trackTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/overlay_content"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/trackArtist"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="@color/overlay_content_secondary"
-                    android:textSize="13sp" />
-
-            </LinearLayout>
-        </LinearLayout>
-
-        <LinearLayout
-            android:id="@+id/controlRows"
+            android:id="@+id/controlBar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:gravity="center">
+            android:gravity="center"
+            android:background="@color/overlay_bar"
+            android:paddingLeft="8dp" android:paddingRight="8dp"
+            android:paddingTop="6dp" android:paddingBottom="6dp"
+            android:visibility="gone">
 
-        <LinearLayout
-            android:id="@+id/presetControls"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
+            <LinearLayout
+                android:id="@+id/controlRows"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center">
 
-            <TextView
-                android:id="@+id/btnPrevious"
-                style="@style/ControlButton"
-                app:drawableTopCompat="@drawable/ic_preset_previous"
-                android:text="@string/btn_previous" />
+            <LinearLayout
+                android:id="@+id/presetControls"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/btnNext"
-                style="@style/ControlButton"
-                app:drawableTopCompat="@drawable/ic_preset_next"
-                android:text="@string/btn_next" />
+                <LinearLayout
+                    android:id="@+id/presetNav"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="horizontal">
 
-            <TextView
-                android:id="@+id/btnShuffle"
-                style="@style/ControlButton"
-                app:drawableTopCompat="@drawable/ic_shuffle"
-                android:text="@string/btn_shuffle"
-                android:textColor="@color/toggle_content"
-                app:drawableTint="@color/toggle_content" />
+                <TextView
+                    android:id="@+id/btnPrevious"
+                    style="@style/ControlButton"
+                    app:drawableTopCompat="@drawable/ic_preset_previous"
+                    android:text="@string/btn_previous" />
 
-            <!-- Filled heart (activated) when the playing preset is a favourite. -->
-            <TextView
-                android:id="@+id/btnFavourite"
-                style="@style/ControlButton"
-                app:drawableTopCompat="@drawable/ic_favourite"
-                android:text="@string/btn_favourite" />
+                <TextView
+                    android:id="@+id/btnNext"
+                    style="@style/ControlButton"
+                    app:drawableTopCompat="@drawable/ic_preset_next"
+                    android:text="@string/btn_next" />
 
-            <TextView
-                android:id="@+id/btnPlaylist"
-                style="@style/ControlButton"
-                app:drawableTopCompat="@drawable/ic_preset_list"
-                android:text="@string/btn_playlist" />
+                <TextView
+                    android:id="@+id/btnShuffle"
+                    style="@style/ControlButton"
+                    app:drawableTopCompat="@drawable/ic_shuffle"
+                    android:text="@string/btn_shuffle"
+                    android:textColor="@color/toggle_content"
+                    app:drawableTint="@color/toggle_content" />
 
-            <TextView
-                android:id="@+id/btnSettings"
-                style="@style/ControlButton"
-                app:drawableTopCompat="@drawable/ic_settings"
-                android:text="@string/btn_settings" />
+                <!-- Filled heart (activated) when the playing preset is a favourite. -->
+                </LinearLayout>
 
+                <LinearLayout
+                    android:id="@+id/presetTools"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnFavourite"
+                    style="@style/ControlButton"
+                    app:drawableTopCompat="@drawable/ic_favourite"
+                    android:text="@string/btn_favourite" />
+
+                <TextView
+                    android:id="@+id/btnPlaylist"
+                    style="@style/ControlButton"
+                    app:drawableTopCompat="@drawable/ic_preset_list"
+                    android:text="@string/btn_playlist" />
+
+                <TextView
+                    android:id="@+id/btnSettings"
+                    style="@style/ControlButton"
+                    app:drawableTopCompat="@drawable/ic_settings"
+                    android:text="@string/btn_settings" />
+
+                </LinearLayout>
+            </LinearLayout>
+
+            <View
+                android:id="@+id/controlDivider"
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginVertical="4dp"
+                android:background="@color/overlay_divider" />
+
+            <LinearLayout
+                android:id="@+id/mediaDock"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:gravity="center">
+
+                <LinearLayout
+                    android:id="@+id/trackInfo"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="6dp"
+                    android:gravity="center"
+                    android:orientation="horizontal"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/trackArtwork"
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
+                        android:layout_marginEnd="10dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitCenter" />
+
+                    <LinearLayout
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical">
+
+                        <TextView
+                            android:id="@+id/trackTitle"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/overlay_content"
+                            android:textSize="15sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/trackArtist"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:ellipsize="end"
+                            android:maxLines="1"
+                            android:textColor="@color/overlay_content_secondary"
+                            android:textSize="13sp" />
+
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/mediaControls"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <ImageButton
+                        android:id="@+id/btnMediaPrevious"
+                        style="@style/MediaButton"
+                        android:src="@drawable/ic_media_previous"
+                        android:contentDescription="@string/media_previous" />
+
+                    <ImageButton
+                        android:id="@+id/btnMediaPlayPause"
+                        style="@style/MediaButton"
+                        android:src="@drawable/ic_media_play_pause"
+                        android:contentDescription="@string/media_play_pause" />
+
+                    <ImageButton
+                        android:id="@+id/btnMediaNext"
+                        style="@style/MediaButton"
+                        android:src="@drawable/ic_media_next"
+                        android:contentDescription="@string/media_next" />
+
+                </LinearLayout>
+            </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
-
-        <View
-            android:id="@+id/controlDivider"
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:layout_marginVertical="4dp"
-            android:background="@color/overlay_divider" />
-
-        <LinearLayout
-            android:id="@+id/mediaControls"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal">
-
-            <ImageButton
-                android:id="@+id/btnMediaPrevious"
-                style="@style/MediaButton"
-                android:src="@drawable/ic_media_previous"
-                android:contentDescription="@string/media_previous" />
-
-            <ImageButton
-                android:id="@+id/btnMediaPlayPause"
-                style="@style/MediaButton"
-                android:src="@drawable/ic_media_play_pause"
-                android:contentDescription="@string/media_play_pause" />
-
-            <ImageButton
-                android:id="@+id/btnMediaNext"
-                style="@style/MediaButton"
-                android:src="@drawable/ic_media_next"
-                android:contentDescription="@string/media_next" />
-
-        </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
+    </ScrollView>
 
     <!-- Every option visible at once; replaces the old tap-to-cycle buttons. -->
     <LinearLayout
         android:id="@+id/settingsSheet"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="match_parent"
         android:layout_gravity="bottom|center_horizontal"
         android:orientation="vertical"
         android:background="@drawable/settings_sheet_background"
@@ -271,11 +353,13 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:id="@+id/settingsToolbar"
             android:orientation="horizontal"
             android:gravity="center_vertical"
-            android:paddingStart="20dp"
+            android:paddingStart="16dp"
             android:paddingEnd="8dp"
-            android:paddingTop="8dp">
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
 
             <TextView
                 android:layout_width="0dp"
@@ -283,7 +367,8 @@
                 android:layout_weight="1"
                 android:text="@string/settings_title"
                 android:textColor="@color/overlay_content"
-                android:textSize="18sp" />
+                android:textSize="23sp"
+                android:textStyle="bold" />
 
             <ImageButton
                 android:id="@+id/btnCloseSettings"
@@ -301,15 +386,18 @@
         <ScrollView
             android:id="@+id/settingsScroll"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content">
+            android:layout_height="0dp"
+            android:layout_weight="1">
 
             <LinearLayout
                 android:id="@+id/settingsContent"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:orientation="vertical"
-                android:paddingLeft="20dp" android:paddingRight="20dp"
-                android:paddingBottom="20dp">
+                android:paddingStart="16dp" android:paddingEnd="16dp"
+                android:paddingTop="8dp" android:paddingBottom="16dp">
+
+                <TextView android:id="@+id/visualSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/settings_visuals_group" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchAutoAdvance"
@@ -355,16 +443,6 @@
                     android:text="@string/setting_show_fps"
                     android:textColor="@color/overlay_content"
                     android:textSize="16sp" />
-
-                <TextView
-                    style="@style/SettingLabel"
-                    android:labelFor="@id/spinnerTouchMode"
-                    android:text="@string/setting_touch_mode" />
-
-                <Spinner
-                    android:id="@+id/spinnerTouchMode"
-                    style="@style/TimingSpinner"
-                    android:contentDescription="@string/setting_touch_mode" />
 
                 <TextView
                     style="@style/SettingLabel"
@@ -524,6 +602,8 @@
                     android:textColor="@color/overlay_content_secondary"
                     android:textSize="13sp" />
 
+                <TextView android:id="@+id/audioSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/settings_audio_group" />
+
                 <TextView
                     style="@style/SettingLabel"
                     android:labelFor="@id/groupAudioSource"
@@ -571,23 +651,6 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:text="@string/stereo_internal_audio_description"
-                    android:textColor="@color/overlay_content_secondary"
-                    android:textSize="13sp" />
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchSwipeGestures"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="@string/setting_swipe_gestures"
-                    android:textColor="@color/overlay_content"
-                    android:textSize="16sp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
-                    android:text="@string/swipe_gestures_description"
                     android:textColor="@color/overlay_content_secondary"
                     android:textSize="13sp" />
 
@@ -647,29 +710,36 @@
                     android:layout_height="48dp"
                     android:max="100" />
 
+                <TextView android:id="@+id/controlsSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/settings_controls_group" />
+
                 <TextView
-                    android:id="@+id/btnWirelessDisplay"
+                    style="@style/SettingLabel"
+                    android:labelFor="@id/spinnerTouchMode"
+                    android:text="@string/setting_touch_mode" />
+
+                <Spinner
+                    android:id="@+id/spinnerTouchMode"
+                    style="@style/TimingSpinner"
+                    android:contentDescription="@string/setting_touch_mode" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchSwipeGestures"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
                     android:minHeight="48dp"
-                    android:padding="12dp"
-                    android:gravity="center_vertical"
-                    android:focusable="true"
-                    android:clickable="true"
-                    android:background="@drawable/remote_focus_background"
-                    android:text="@string/cast_wireless_settings"
+                    android:text="@string/setting_swipe_gestures"
                     android:textColor="@color/overlay_content"
                     android:textSize="16sp" />
 
                 <TextView
-                    android:id="@+id/wirelessDisplayDescription"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="8dp"
-                    android:text="@string/cast_wireless_description"
+                    android:text="@string/swipe_gestures_description"
                     android:textColor="@color/overlay_content_secondary"
                     android:textSize="13sp" />
+
+                <Button android:id="@+id/btnControlsHelp" style="@style/SettingsNavigationRow" android:text="@string/controls_help" />
 
                 <TextView
                     android:id="@+id/trackInfoSettingsHeading"
@@ -702,9 +772,13 @@
                     android:text="@string/media_access_title"
                     android:visibility="gone" />
 
+                <TextView android:id="@+id/appearanceSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/appearance_title" />
+
+                <Button android:id="@+id/btnAppearance" style="@style/SettingsNavigationRow" android:text="@string/appearance_choose" />
+
                 <TextView
                     android:id="@+id/wallpaperSection"
-                    style="@style/SettingLabel"
+                    style="@style/SettingsSectionHeading"
                     android:text="@string/settings_wallpaper_screensaver" />
 
                 <Button
@@ -736,8 +810,8 @@
                     android:id="@+id/engineInfo"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="32dp"
-                    android:layout_marginBottom="16dp"
+                    android:layout_marginTop="16dp"
+                    android:layout_marginBottom="8dp"
                     android:padding="12dp"
                     android:orientation="vertical"
                     android:focusable="true"
@@ -748,7 +822,8 @@
                         android:layout_height="wrap_content"
                         android:text="@string/engine_info_title"
                         android:textColor="@color/overlay_content"
-                        android:textSize="16sp" />
+                        android:textSize="17sp"
+                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/engineAppVersion"
@@ -760,6 +835,15 @@
 
                     <TextView
                         android:id="@+id/engineLiveInfo"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:textColor="@color/overlay_content"
+                        android:fontFamily="monospace"
+                        android:textSize="13sp" />
+
+                    <TextView
+                        android:id="@+id/engineVersionInfo"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="8dp"
@@ -831,6 +915,19 @@
         android:orientation="vertical"
         android:background="@color/overlay_sheet"
         android:visibility="gone">
+
+        <TextView
+            android:id="@+id/libraryHeading"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="4dp"
+            android:text="@string/btn_playlist"
+            android:textColor="@color/overlay_content"
+            android:textSize="23sp"
+            android:textStyle="bold" />
 
         <LinearLayout
             android:id="@+id/wallpaperSelectionBar"

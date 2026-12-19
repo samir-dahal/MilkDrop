@@ -1,0 +1,51 @@
+<resources>
+    <string name="appearance_title">Appearance</string>
+    <string name="appearance_choose">Colors and contrast</string>
+    <string name="appearance_summary">%1$s · %2$s</string>
+    <string name="appearance_high_contrast">High contrast</string>
+    <string name="appearance_palette">Color palette</string>
+    <string name="appearance_hex">Accent hex color, e.g. #80E0C1</string>
+    <string name="appearance_preview">Panel preview</string>
+    <string name="appearance_restore">Reset</string>
+    <string name="appearance_apply">Apply</string>
+    <string-array name="appearance_palettes">
+        <item>Mint</item>
+        <item>Sky</item>
+        <item>Amber</item>
+        <item>Lilac</item>
+        <item>BeatDrop</item>
+        <item>BeatDrop (light)</item>
+        <item>Yandere (Una)</item>
+        <item>Yandere (Una) (light)</item>
+        <item>Sirius</item>
+        <item>Sirius (light)</item>
+        <item>Custom colors</item>
+    </string-array>
+    <string name="settings_visuals_group">Visuals</string>
+    <string name="settings_audio_group">Audio</string>
+    <string name="settings_controls_group">Controls</string>
+    <string name="settings_displays_group">Displays</string>
+    <string name="controls_help">Controls help</string>
+    <string name="preset_hold">Hold preset</string>
+    <string name="preset_current_state">Current preset</string>
+    <string name="welcome_reveal">Show controls</string>
+    <string name="controls_hide">Hide controls</string>
+    <string name="welcome_reveal_touch">Tap the visual. Tap again to hide the dock.</string>
+    <string name="welcome_reveal_remote">Press OK, then use the arrow buttons to move between controls.</string>
+    <string name="welcome_navigate">Browse presets</string>
+    <string name="welcome_navigate_touch">Swipe left or right to switch presets. Swipe up or choose Library to browse all presets.</string>
+    <string name="welcome_navigate_remote">Use the preset buttons to switch visuals, or choose Library to browse all presets.</string>
+    <string name="welcome_modes">Draw or move the visual</string>
+    <string name="welcome_modes_touch">Choose Draw or Zoom &amp; Rotate in Settings. Use one or more fingers to draw, or two to zoom and twist.</string>
+    <string name="welcome_add_files">Grant file access when prompted so MilkDrop can set up its folders. Extract your pack and copy the .milk presets to MilkDropApp/presets, textures to MilkDropApp/textures, and any optional BeatDrop custom HLSL transitions (.bdtrans) to MilkDropApp/transitions. Return to MilkDrop to load the files.</string>
+    <string name="welcome_get_packs">Download packs from <a href="https://github.com/OfficialIncubo/BeatDrop-Music-Visualizer/tree/master/resources/Milkdrop2">BeatDrop Resources</a>, <a href="https://drive.google.com/file/d/1DlszoqMG-pc5v1Bo9x4NhemGPiwT-0pv/view?usp=drive_link">MilkDrop MegaPack</a>, or <a href="https://github.com/projectM-visualizer/presets-cream-of-the-crop">NestDrop\'s Cream of the Crop pack</a>.</string>
+    <string name="welcome_projectm">This app is based on <a href="https://github.com/projectM-visualizer/projectm">projectM</a>, with code patches that improve visual stability and add new features.</string>
+    <string name="appearance_accent">Accent color</string>
+    <string name="appearance_background">Panel background</string>
+    <string name="appearance_transparency">Panel transparency (%1$d%%)</string>
+    <string name="appearance_hex_for">%1$s picker</string>
+    <string name="color_hue">Hue</string>
+    <string name="color_saturation">Saturation</string>
+    <string name="color_brightness">Brightness</string>
+    <string name="cast_scanning_devices">Looking for compatible displays…</string>
+</resources>

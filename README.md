@@ -19,10 +19,14 @@ textures loaded from external storage. Not intended for Play Store distribution.
 
 ## v3 work in progress
 
-The v3.0.0 sideload build includes playback buttons and omits Notification Access.
-For the build command, see the [v3 sideload instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
-See the [changelog](CHANGELOG.md) for implemented changes and the [interface plan](Docs/MILKDROP_UI_PLAN.md)
-for the proposed welcome card, in-app tap hint, dock, side rail, and Settings layout.
+The v3.0.0 sideload build is in development. It supports Android 5.0 and newer, includes
+playback buttons, and omits Notification Access. See the [v3 sideload build instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress)
+and the [Unreleased changelog](CHANGELOG.md#unreleased---v300-work-in-progress).
+
+The first-run welcome card explains the gestures and links to BeatDrop Resources, MilkDrop
+MegaPack, and NestDrop's Cream of the Crop. It shows where to put presets, textures, and optional
+BeatDrop `.bdtrans` transitions. The **Tap to show controls** hint appears after permissions.
+Reopen the guide under **Settings → Controls help**.
 
 ## Building
 
@@ -134,17 +138,19 @@ normal touch behavior. Short drags, diagonal drags and multi-touch gestures do n
 shortcuts; touch input still reaches the preset shader pointer variables.
 Taps and swipes on the visualization are silent. Buttons, Settings and the preset list keep
 their normal interaction sounds, subject to the device's sound settings.
-Closing the preset list depends on how it was opened: swipe up or remote Up
-returns to hidden controls, while the sidebar's List button returns to the sidebar. Selecting
-a preset follows the same rule.
-The preset's name shows at the top while they're up. With **Preset name during transitions**
-enabled, it also appears for a couple of seconds on each preset change.
+After opening the library with a swipe up or remote Up, closing it or selecting a preset
+returns to the visualizer with the controls hidden. Opening it with **Library** returns you to the controls. Settings
+and the library slide in and out from the bottom and let the visualizer show through.
+
+The preset title is a display-only label at the top. The lock button appears beside it while
+the controls are open. With **Preset name during transitions** enabled, preset changes briefly
+show the title even when the controls are hidden.
 
 - **Prev / Next** — step through presets. Prev goes back through the presets you actually saw,
   even with shuffle on.
 - **Shuffle** — random order instead of folder order.
 - **Favourite** — mark the preset that's showing as a favourite.
-- **List** — browse and search all presets; tap one to jump to it. Each row has a favourite and a
+- **Library** — browse and search all presets; tap one to jump to it. Each row has a favourite and a
   hide button, and **Favourites** shows only favourites. Hidden presets stay in the list, dimmed,
   but Next, Shuffle and Auto-advance skip them. Back closes the list.
   Search ignores case and extra whitespace and matches all words in any order, including
@@ -153,16 +159,23 @@ enabled, it also appears for a couple of seconds on each preset change.
 - **Settings** — see below.
 - **⏮ ⏯ ⏭** — previous track, play/pause and next track in whatever audio app is playing.
 
-The app follows the phone's rotation; in landscape the controls are a single row.
+In portrait, playback and preset actions share the bottom dock. In landscape, compact playback
+buttons sit at the lower left, with track info when available in the full build. The six labeled
+preset actions follow two arcs in a bottom-right circle. The circle extends to the bottom
+edge and keeps its buttons clear of the navigation area. Short windows and large text use two
+rows when the arc layout would interfere with other controls.
 
 ### Casting visuals
 
-A rounded **Cast** button appears at the upper right alongside the sidebar controls when a compatible display is discovered.
-Choose a TV or projector to send only the visuals. The phone shows the receiver's name and
-keeps preset controls, swipe gestures, the list and Settings available. **Stop cast** restores
-the visuals to the phone without restarting the preset.
-The button hides with the sidebar and while Settings or the preset list is open. While connecting,
-its cast icon animates outward through the signal waves.
+Open the themed device picker from **Cast** at the upper right while the visualizer controls
+are visible. Choose a TV or projector to send the visuals. The phone shows the receiver's
+name, and **Stop cast** restores the visuals to the phone without restarting the preset.
+The Cast button hides with the controls and while Settings or the library is open. Its icon
+animates while connecting.
+
+When **Show FPS** is enabled, the counter uses the theme accent and sits to the left of Cast.
+It returns to the right edge when Cast hides. The row shifts as the preset title appears or
+disappears.
 
 - **MilkDrop Live (recommended for live visuals):** install this version of MilkDrop on an
   Android TV/projector and keep the TV app open. Connect both devices to the same local
@@ -189,7 +202,7 @@ its cast icon animates outward through the signal waves.
   application-launch screen. Neither path guarantees zero latency.
 - **Miracast / Wireless Display and external displays:** supported when Android exposes the
   display as a video route or connected presentation display. Use **Wireless display / Miracast…**
-  in the Cast picker or MilkDrop Settings to open the phone's system picker (or connection
+  in the Cast picker to open the phone's system picker (or connection
   settings if a dedicated picker is unavailable). Connect there and return to MilkDrop;
   it automatically uses a supported connected display for visuals. Samsung TVs seen in
   Smart View may appear only in that system picker until connected. This requires no
@@ -219,8 +232,7 @@ app pause, disconnection or failure; the phone then resumes local visuals. Netwo
 encoding prefers up to 1920×1080 where supported, with lower-resolution and frame-rate
 fallbacks. The selected quality scales the rendered image before encoding; it does not
 guarantee that the encoded stream uses the same dimensions. Android 5.0 (API 21) is the minimum
-supported version. A compatible receiver must advertise a service or route
-before the Cast button can appear.
+supported version. The device picker lists receivers as they are discovered.
 
 Preset names, favourites, and the resume preset follow the filename confirmed by a successful
 projectM load. If projectM skips and removes a failed preset from its internal playlist, later
@@ -301,16 +313,29 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
 - **Wallpaper &amp; screensaver** — open Android's live wallpaper or screensaver settings to
   choose MilkDrop. To use one preset for both, turn on Single Visual Mode, choose a preset from
   the list, and tap Use. Both modes share the app’s audio source, sensitivity, graphics quality,
-  frame-rate limit, and FPS counter. Audio capture depends on the Android version and permissions.
-  Opening Settings from either system picker starts at the top on a black background.
+  and frame-rate limit. The FPS counter is available in the main visualizer. Wallpaper and
+  screensaver views and their Settings omit it. Audio capture depends on the Android version
+  and permissions. Opening Settings from either system picker starts at the top on a black background.
   Touch the screensaver to interact and use Back or Exit screensaver to leave it.
+  The wallpaper pauses while Android hides it and resumes when its surface is visible again.
+  MilkDrop releases its playback-capture session when the app exits or the last active visualizer closes.
 
 The audio sliders apply immediately and are saved. Audio sensitivity affects the samples
 used for visualization, while FFT scaling and noise floor adjust shader FFT output.
 Auto requires microphone permission. It pauses capture while the app is in the background
 and resumes automatically when you return. Your selected audio mode is saved across launches.
 
-Settings and the preset list use the same translucent background as the sidebar.
+**Settings → Appearance → Colors and contrast** offers Mint, Sky, Amber, and Lilac.
+BeatDrop, Yandere (Una), and Sirius each have dark and light variants. The Sirius
+palettes pair deep golden yellow with sky blue in dark mode, and sun yellow with
+a deeper scarf blue in light mode. Dropdown text follows the active palette so
+options stay readable on light and dark panels.
+
+**Custom colors** is last in the palette menu. Use the hue, saturation, and brightness
+sliders or hex input to set the accent and panel color. **Panel transparency** goes up to
+80%. The Appearance dialog stays opaque while the sample shows the chosen transparency.
+At higher transparency, text and controls get a solid backing where needed for readability.
+**High contrast** uses opaque panels. Tap **Apply** to save your changes.
 
 The bottom of Settings includes **Engine information**, with measured renderer FPS updated
 once per second, a summary of MilkDrop's projectM patches, and the upstream master version

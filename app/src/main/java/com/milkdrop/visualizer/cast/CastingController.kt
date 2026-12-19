@@ -16,9 +16,10 @@ import android.view.Display
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.WindowManager
-import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
 import android.widget.Toast
-import androidx.appcompat.app.AlertDialog
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -38,6 +39,9 @@ import com.google.android.gms.cast.framework.SessionManagerListener
 import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.milkdrop.visualizer.R
 import com.milkdrop.visualizer.render.MilkDropSurfaceView
+import com.milkdrop.visualizer.ui.AppearancePreferences
+import com.milkdrop.visualizer.ui.MilkDropCard
+import com.milkdrop.visualizer.ui.dp
 import java.io.Closeable
 import java.net.Inet4Address
 import java.util.concurrent.Executors
@@ -106,8 +110,9 @@ class CastingController(
             main.postDelayed(this, 2_000)
         }
     }
-    private var chooser: AlertDialog? = null
-    private var chooserAdapter: ArrayAdapter<String>? = null
+    private var chooser: MilkDropCard? = null
+    private var chooserRows: LinearLayout? = null
+    private var displayedChoices = emptyList<Pair<Class<out Choice>, String>>()
     private sealed class Choice(val name: String) {
         class Direct(val device: DirectCastDevice, name: String) : Choice(name)
         class Route(val route: MediaRouter.RouteInfo) : Choice(route.name)
@@ -219,11 +224,11 @@ class CastingController(
         if (pendingDisconnect != null) verifyDisconnect(prompt = false) else adoptConnectedDisplay()
     }
 
-    fun pause() {
+    fun pause(ending: Boolean = false) {
         if (!started) return
         // Pairing/permissions may take the phone into system UI. Leave that system-owned
         // wireless link intact so its presentation display can be adopted on return.
-        stop(selectLocal = false, suppressDisplay = false)
+        stop(selectLocal = ending && (session != null || presentation != null), suppressDisplay = ending)
         started = false
         main.removeCallbacks(checkDisconnect)
         displays.unregisterDisplayListener(displayEvents)
@@ -234,35 +239,77 @@ class CastingController(
     }
 
     fun chooseOrStop() {
+        if (!started || chooser != null) return
         if (device != null || pendingDisconnect != null) { requestStop(); return }
         refresh()
-        if (choices.isEmpty()) return
-        chooserAdapter = ArrayAdapter(context, android.R.layout.simple_list_item_1, choices.map { it.name })
-        chooser = AlertDialog.Builder(context).setTitle(R.string.cast_choose_device)
-            .setAdapter(chooserAdapter) { _, index ->
-                when (val choice = choices.getOrNull(index)) {
-                    is Choice.Direct -> startDirectStream(choice.device)
-                    is Choice.Route -> if (choice.route.isEnabled) {
-                        begin(choice.name)
-                        router.selectRoute(choice.route)
-                    }
-                    is Choice.Connected -> if (choice.display.isValid) {
-                        suppressedDisplays.remove(choice.display.displayId)
-                        begin(choice.name); showPresentation(choice.display)
-                    }
-                    is Choice.WirelessSettings -> if (!openWirelessDisplaySettings()) {
-                        Toast.makeText(context, R.string.cast_wireless_unavailable, Toast.LENGTH_LONG).show()
-                    }
-                    null -> Unit
-                }
-            }.setNegativeButton(android.R.string.cancel, null).create().also { dialog ->
-                dialog.setOnDismissListener {
-                    chooser = null; chooserAdapter = null
-                    if (started) discover(active = false)
-                }
-                dialog.show()
-            }
+        val style = AppearancePreferences(context).read()
+        val card = MilkDropCard(context, style, context.getText(R.string.cast_choose_device), compact = true)
+        chooser = card
+        chooserRows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            .also(card.content::addView)
+        card.action(context.getText(android.R.string.cancel), primary = false) { card.dismiss() }
+        card.setOnDismissListener {
+            chooser = null
+            chooserRows = null
+            displayedChoices = emptyList()
+            if (started) discover(active = false)
+        }
+        updateChooser(force = true)
+        card.show()
         discover(active = true)
+    }
+
+    private fun updateChooser(force: Boolean = false) {
+        val rows = chooserRows ?: return
+        val newChoices = choices.map { it.javaClass to it.name }
+        if (!force && displayedChoices == newChoices) return
+        val oldFocus = rows.focusedChild?.let(rows::indexOfChild) ?: -1
+        displayedChoices = newChoices
+        rows.removeAllViews()
+        val style = AppearancePreferences(context).read()
+        if (choices.none { it !is Choice.WirelessSettings }) {
+            rows.addView(TextView(context).apply {
+                setText(R.string.cast_scanning_devices)
+                setTextColor(style.secondary)
+                setPadding(0, 0, 0, context.dp(6))
+                accessibilityLiveRegion = android.view.View.ACCESSIBILITY_LIVE_REGION_POLITE
+            })
+        }
+        choices.forEachIndexed { index, choice ->
+            rows.addView(Button(context).apply {
+                text = choice.name
+                isAllCaps = false
+                minimumHeight = context.dp(48)
+                background = style.control(context, filled = true)
+                setTextColor(style.primary)
+                gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
+                setPadding(context.dp(14), 0, context.dp(14), 0)
+                setOnClickListener {
+                    val selected = choices.getOrNull(index) ?: return@setOnClickListener
+                    chooser?.dismiss()
+                    choose(selected)
+                }
+            }, LinearLayout.LayoutParams(-1, -2))
+        }
+        if (oldFocus >= 0) rows.getChildAt(oldFocus.coerceAtMost(rows.childCount - 1))?.requestFocus()
+    }
+
+    private fun choose(choice: Choice) {
+        when (choice) {
+            is Choice.Direct -> startDirectStream(choice.device)
+            is Choice.Route -> if (choice.route.isEnabled) {
+                begin(choice.name)
+                router.selectRoute(choice.route)
+            }
+            is Choice.Connected -> if (choice.display.isValid) {
+                suppressedDisplays.remove(choice.display.displayId)
+                begin(choice.name)
+                showPresentation(choice.display)
+            }
+            is Choice.WirelessSettings -> if (!openWirelessDisplaySettings()) {
+                Toast.makeText(context, R.string.cast_wireless_unavailable, Toast.LENGTH_LONG).show()
+            }
+        }
     }
 
     fun openWirelessDisplaySettings(): Boolean {
@@ -300,7 +347,7 @@ class CastingController(
             routes.map { Choice.Route(it) } + connectedDisplays().filter { it.displayId !in routedDisplays }.map { Choice.Connected(it, displayName(it)) }
         choices = receivers + if (WirelessDisplaySettings.available(context))
             listOf(Choice.WirelessSettings(context.getString(R.string.cast_wireless_settings))) else emptyList()
-        chooserAdapter?.apply { clear(); addAll(choices.map { it.name }); notifyDataSetChanged() }
+        updateChooser()
         // A settings shortcut isn't a discovered receiver: keep the floating button honest.
         val ending = pendingDisconnect
         onState(State(started && receivers.isNotEmpty(), ending?.name ?: device,
@@ -671,7 +718,7 @@ class CastingController(
 
     override fun close() {
         if (closed) return
-        pause(); closed = true
+        pause(ending = true); closed = true
         // Pending install callbacks own encoders/sockets. Let their generation guards release
         // those resources instead of discarding the callbacks when the Activity is destroyed.
         main.removeCallbacks(timeout)

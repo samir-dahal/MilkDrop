@@ -28,6 +28,7 @@ class MilkDropWallpaperService : WallpaperService() {
         )
         private var width = 0
         private var height = 0
+        private var systemVisible = false
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
@@ -35,8 +36,14 @@ class MilkDropWallpaperService : WallpaperService() {
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
-            if (visible) visualization.start() else visualization.stop()
-            output.setVisible(visible)
+            systemVisible = visible
+            updateVisibility()
+        }
+
+        private fun updateVisibility() {
+            val drawable = systemVisible && width > 0 && height > 0
+            if (drawable) visualization.start() else visualization.stop()
+            output.setVisible(drawable)
         }
 
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -44,6 +51,7 @@ class MilkDropWallpaperService : WallpaperService() {
             this.width = width
             this.height = height
             output.resize(holder.surface, width, height)
+            updateVisibility()
         }
 
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) {
@@ -53,6 +61,7 @@ class MilkDropWallpaperService : WallpaperService() {
         override fun onSurfaceDestroyed(holder: SurfaceHolder) {
             width = 0
             height = 0
+            updateVisibility()
             output.destroySurface()
             super.onSurfaceDestroyed(holder)
         }

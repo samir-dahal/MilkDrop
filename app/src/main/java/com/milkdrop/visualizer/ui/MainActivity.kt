@@ -27,6 +27,7 @@ import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
+import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RadioGroup
 import android.widget.SeekBar
@@ -62,7 +63,6 @@ import com.milkdrop.visualizer.ambient.AmbientAudio
 import com.milkdrop.visualizer.ambient.MilkDropWallpaperService
 import com.milkdrop.visualizer.cast.CastingController
 import com.milkdrop.visualizer.cast.DirectCastReceiver
-import com.milkdrop.visualizer.cast.WirelessDisplaySettings
 import com.milkdrop.visualizer.databinding.ActivityMainBinding
 import com.milkdrop.visualizer.presets.PresetListCache
 import com.milkdrop.visualizer.presets.PresetPaths
@@ -91,6 +91,28 @@ open class MainActivity : AppCompatActivity() {
     protected open val launchedFromAmbientPicker = false
 
     private lateinit var binding: ActivityMainBinding
+    private val appearancePreferences by lazy { AppearancePreferences(this) }
+    private var appearance = Appearance()
+    private val overlays = OverlayMotion()
+    private lateinit var presetLock: PresetLockMotion
+    private var splitControls = false
+    private var presetCorner: PresetCorner? = null
+    private val landscapePresetPanel: View get() = presetCorner ?: binding.presetControls
+    private var headerShown = false
+    private lateinit var topUtilitiesMotion: TopUtilitiesMotion
+    private var controlsShown = false
+    private var closingPanel = false
+    private val settingsCards = mutableListOf<LinearLayout>()
+    private var startupHintPending = false
+    private var startupHintReady = false
+    private val hideControlsHint = Runnable {
+        overlays.setVisible(binding.controlsHint, false, OverlayMotion.Edge.FADE)
+    }
+    private var savedLibraryQuery = ""
+    private var savedLibraryFavourites = false
+    private var libraryScrollState: android.os.Parcelable? = null
+    private var libraryReturnFocus: View? = null
+
     private lateinit var surfaceView: MilkDropSurfaceView
     private lateinit var touchInput: VisualTouchInput
     private lateinit var audioCaptureManager: AudioCaptureManager
@@ -113,30 +135,35 @@ open class MainActivity : AppCompatActivity() {
     private val refreshSettingsInfo = object : Runnable {
         override fun run() {
             if (!foreground || !binding.settingsSheet.isVisible) return
-            val fps = surfaceView.milkDropRenderer.currentFramesPerSecond()
-            val measured = fps?.let { getString(R.string.engine_fps_value, it) }
-                ?: getString(R.string.engine_fps_measuring)
-            binding.engineLiveInfo.text = getString(R.string.engine_live_info, measured,
-                BuildConfig.PROJECTM_VERSION, BuildConfig.PROJECTM_EVAL_VERSION)
+            if (!launchedFromAmbientPicker) {
+                val fps = surfaceView.milkDropRenderer.currentFramesPerSecond()
+                val measured = fps?.let { getString(R.string.engine_fps_value, it) }
+                    ?: getString(R.string.engine_fps_measuring)
+                binding.engineLiveInfo.updateInfoText(measured)
+            }
             val graphics = surfaceView.milkDropRenderer.graphicsInfo
             val unavailable = getString(R.string.engine_info_unavailable)
             val displaySize = android.util.DisplayMetrics()
             @Suppress("DEPRECATION")
             windowManager.defaultDisplay.getRealMetrics(displaySize)
-            binding.engineGraphicsInfo.text = getString(R.string.engine_graphics_info,
+            binding.engineGraphicsInfo.updateInfoText(getString(R.string.engine_graphics_info,
                 displaySize.widthPixels, displaySize.heightPixels,
                 surfaceView.display?.refreshRate ?: windowManager.defaultDisplay.refreshRate,
                 processorInfo(),
                 graphics?.gpu?.takeIf { it.isNotBlank() } ?: unavailable,
-                graphics?.version?.takeIf { it.isNotBlank() } ?: unavailable)
+                graphics?.version?.takeIf { it.isNotBlank() } ?: unavailable))
             val captureFormat = surfaceView.milkDropRenderer.currentCaptureFormat()
-            binding.engineAudioInfo.text = captureFormat?.let {
+            binding.engineAudioInfo.updateInfoText(captureFormat?.let {
                 getString(R.string.engine_capture_format, it.bitrateKbps, it.sampleRateHz, it.bitsPerSample, it.channels)
-            } ?: getString(R.string.engine_capture_inactive)
-            binding.engineAudioDeviceInfo.text = audioDeviceInformation.text()
-            binding.engineLiveInfo.postDelayed(this, 1_000)
+            } ?: getString(R.string.engine_capture_inactive))
+            binding.engineAudioDeviceInfo.updateInfoText(audioDeviceInformation.text())
+            binding.settingsSheet.postDelayed(this, 1_000)
         }
     }
+    private fun TextView.updateInfoText(value: CharSequence) {
+        if (text.toString() != value.toString()) text = value
+    }
+
     private var resumeAudioAfterReceiver = false
     private val stopReceiverOnBack = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() { tvReceiver?.stopStream() }
@@ -204,7 +231,7 @@ open class MainActivity : AppCompatActivity() {
 
     private val storageAccessLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            startPersistedAudioSource()
+            finishStartupPermissions()
         }
 
     private var playbackConsentRequested = false
@@ -269,6 +296,7 @@ open class MainActivity : AppCompatActivity() {
         }
 
         binding = ActivityMainBinding.inflate(layoutInflater)
+        topUtilitiesMotion = TopUtilitiesMotion(binding.topUtilities, binding.fpsBadge, binding.btnCast)
         setContentView(binding.root)
 
         settings = AppSettings(this)
@@ -353,16 +381,20 @@ open class MainActivity : AppCompatActivity() {
                 state.buffered -> R.string.cast_control_message_buffered
                 else -> R.string.cast_control_message
             })
-            binding.btnWirelessDisplay.setText(if (state.wireless) R.string.cast_wireless_disconnect else R.string.cast_wireless_settings)
         }, onError = { Toast.makeText(this, R.string.cast_failed, Toast.LENGTH_LONG).show() },
             onNamePermissionNeeded = { permissions ->
                 Toast.makeText(this, R.string.cast_name_permission, Toast.LENGTH_LONG).show()
                 castNamePermissionsLauncher.launch(permissions)
             })
         binding.btnCast.setOnClickListener { castingController?.chooseOrStop() }
+        androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.btnCast, getText(R.string.cast_start))
+        binding.btnStopCast.setOnClickListener { castingController?.chooseOrStop() }
+        presetLock = PresetLockMotion(binding.btnHoldPreset)
         setupControlBar()
         setupSettingsSheet()
         setupPlaylistPanel()
+        startupHintPending = savedInstanceState?.getBoolean("controls_hint_pending") == true
+        applyAppearance(appearancePreferences.read())
         onBackPressedDispatcher.addCallback(this, closePanelOnBack)
         onBackPressedDispatcher.addCallback(this, stopReceiverOnBack)
         applyOrientation(resources.configuration.orientation)
@@ -370,7 +402,6 @@ open class MainActivity : AppCompatActivity() {
         if (isTelevision() && !launchedFromAmbientPicker) {
             setupTvReceiver()
             remoteNavigation = true
-            showRemoteControls()
         }
         if (launchedFromAmbientPicker || savedInstanceState?.getBoolean(STATE_SETTINGS) == true) {
             if (isTelevision()) remoteNavigation = true
@@ -385,22 +416,180 @@ open class MainActivity : AppCompatActivity() {
         loadPresetsInBackground()
     }
 
-    private fun showWelcome() {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.welcome_title)
-            .setCancelable(false)
-            .setMessage(if (isTelevision()) R.string.welcome_remote else R.string.welcome_touch)
-            .setPositiveButton(R.string.welcome_open) { _, _ ->
+    private fun showWelcome(firstRun: Boolean = true) {
+        val card = MilkDropCard(this, appearance, getText(if (firstRun) R.string.welcome_title else R.string.controls_help))
+        card.setCancelable(!firstRun)
+        fun section(@StringRes title: Int, @StringRes description: Int, icon: Int) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.TOP
+                setPadding(0, dp(7), 0, dp(12))
+            }
+            row.addView(android.widget.ImageView(this).apply {
+                setImageResource(icon)
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                imageTintList = android.content.res.ColorStateList.valueOf(appearance.focus)
+                background = appearance.outline(this@MainActivity)
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            }, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(14) })
+            val copy = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            row.addView(copy, LinearLayout.LayoutParams(0, -2, 1f))
+            copy.addView(TextView(this).apply {
+                setText(title)
+                setTextColor(appearance.primary)
+                textSize = 17f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            copy.addView(TextView(this).apply {
+                setText(description)
+                setTextColor(appearance.secondary)
+                textSize = 15f
+                setPadding(0, dp(4), 0, 0)
+            })
+            card.content.addView(row)
+        }
+        val tv = isTelevision()
+        section(R.string.welcome_reveal, if (tv) R.string.welcome_reveal_remote else R.string.welcome_reveal_touch,
+            R.drawable.ic_controls_hint)
+        section(R.string.welcome_navigate, if (tv) R.string.welcome_navigate_remote else R.string.welcome_navigate_touch,
+            R.drawable.ic_preset_list)
+        if (!tv) section(R.string.welcome_modes, R.string.welcome_modes_touch, R.drawable.ic_sparkles)
+        card.paragraph(R.string.welcome_add_files)
+        card.paragraph(R.string.welcome_get_packs, links = true)
+        card.paragraph(R.string.welcome_projectm, links = true)
+        card.action(getText(if (firstRun) R.string.welcome_open else android.R.string.ok), primary = true) {
+            card.dismiss()
+            if (firstRun) {
+                startupHintPending = true
                 settings.welcomeCompleted = true
-                Toast.makeText(this, if (isTelevision()) R.string.welcome_hint_remote else R.string.welcome_hint_touch,
-                    Toast.LENGTH_SHORT).show()
                 requestPermissionsThenStartAudio()
             }
-            .show()
+        }
+        card.show()
+    }
+
+    private fun finishStartupPermissions() {
+        startupHintReady = true
+        startPersistedAudioSource()
+        showStartupHintIfReady()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) showStartupHintIfReady()
+    }
+
+    private fun showStartupHintIfReady() {
+        if (!startupHintPending || !startupHintReady || !foreground || !hasWindowFocus() ||
+            playbackConsentPending || receivingLive || launchedFromAmbientPicker ||
+            binding.settingsSheet.isVisible || binding.playlistPanel.isVisible) return
+        startupHintPending = false
+        if (controlsShown) return
+        binding.controlsHint.setText(if (isTelevision()) R.string.welcome_hint_remote else R.string.welcome_hint_touch)
+        overlays.setVisible(binding.controlsHint, true, OverlayMotion.Edge.FADE)
+        binding.controlsHint.setOnClickListener {
+            if (!controlsShown) toggleControlBar()
+            hideControlsHint.run()
+        }
+        binding.controlsHint.removeCallbacks(hideControlsHint)
+        binding.controlsHint.postDelayed(hideControlsHint, 4_000)
+    }
+
+    private fun applyAppearance(value: Appearance) {
+        appearance = value
+        listOf(binding.controlBar, binding.mediaDock).forEach {
+            it.background = value.sheet(this)
+        }
+        listOf(binding.settingsSheet, binding.playlistPanel).forEach {
+            it.background = if (launchedFromAmbientPicker) value.surface(this) else value.sheet(this)
+        }
+        binding.castStatus.background = value.readableSheet(this)
+        binding.fpsBadge.background = value.readableSheet(this)
+        binding.presetHeader.background = value.readableSheet(this, 24)
+        listOf(binding.settingsToolbar, binding.trackInfo, binding.libraryHeading, binding.playlistResultsStatus,
+            binding.playlistSearch.parent as View, binding.wallpaperSelectionBar).forEach {
+            it.background = value.readabilityBackdrop(this)
+        }
+        binding.controlsHint.background = value.surface(this, 24)
+        binding.controlsHint.setCompoundDrawablesRelativeWithIntrinsicBounds(R.drawable.ic_controls_hint, 0, 0, 0)
+        binding.controlsHint.compoundDrawablePadding = dp(10)
+        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(binding.controlsHint,
+            android.content.res.ColorStateList.valueOf(value.focus))
+        binding.controlsHint.setTextColor(value.primary)
+        binding.fpsBadge.setTextColor(value.focus)
+        settingsCards.forEach { it.background = value.section(this) }
+        binding.presetControls.background = if (splitControls) value.cornerPanel(this) else null
+        presetCorner?.appearance = value
+        binding.btnCast.background = value.control(this, filled = true)
+        binding.castButtonIcon.imageTintList = android.content.res.ColorStateList.valueOf(value.focus)
+        binding.castButtonLabel.setTextColor(value.focus)
+        val headings = listOf(binding.visualSettingsHeading, binding.audioSettingsHeading, binding.controlsSettingsHeading,
+            binding.appearanceSettingsHeading, binding.wallpaperSection)
+        headings.forEach {
+            it.background = value.readabilityBackdrop(this)
+            it.setTextColor(value.focus)
+            ViewCompat.setAccessibilityHeading(it, true)
+        }
+        fun styleControls(view: View) {
+            if (view == binding.playlistRecyclerView) return
+            when (view) {
+                is androidx.appcompat.widget.SwitchCompat -> {
+                    view.setTextColor(value.primary)
+                    value.styleSwitch(view)
+                    view.background = value.control(this)
+                }
+                is android.widget.RadioButton -> {
+                    view.setTextColor(value.checked())
+                    view.background = value.control(this, checkable = true)
+                }
+                is SeekBar -> {
+                    view.progressTintList = android.content.res.ColorStateList.valueOf(value.focus)
+                    view.thumbTintList = value.switchColors()
+                    view.background = value.control(this)
+                }
+                is Spinner -> {
+                    view.setPopupBackgroundDrawable(value.surface(this))
+                    view.backgroundTintList = android.content.res.ColorStateList.valueOf(value.focus)
+                    (view.selectedView as? TextView)?.setTextColor(value.primary)
+                }
+                is EditText -> {
+                    view.setTextColor(value.primary)
+                    view.setHintTextColor(value.secondary)
+                    view.backgroundTintList = android.content.res.ColorStateList.valueOf(value.focus)
+                }
+                is ImageButton -> {
+                    view.imageTintList = value.activated()
+                    view.background = value.control(this)
+                }
+                is TextView -> when {
+                    view in headings -> Unit
+                    view.isClickable && view.isFocusable -> {
+                        view.background = value.control(this)
+                        view.setTextColor(value.activated())
+                        androidx.core.widget.TextViewCompat.setCompoundDrawableTintList(view, value.activated())
+                    }
+                    else -> view.setTextColor(value.primary)
+                }
+            }
+            if (view is ViewGroup) for (index in 0 until view.childCount) styleControls(view.getChildAt(index))
+        }
+        listOf(binding.controlBar, binding.mediaDock, binding.presetHeader, binding.settingsSheet,
+            binding.playlistPanel, binding.castStatus).forEach(::styleControls)
+        presetCorner?.let(::styleControls)
+        binding.engineInfo.background = value.section(this)
+        value.stylePrimary(binding.btnStopCast)
+        ViewCompat.setAccessibilityHeading(binding.libraryHeading, true)
+        val name = resources.getStringArray(R.array.appearance_palettes)[Appearance.paletteOrder.indexOf(value.palette)]
+        val summary = if (value.highContrast)
+            getString(R.string.appearance_summary, name, getString(R.string.appearance_high_contrast)) else name
+        binding.btnAppearance.text = getString(R.string.appearance_summary,
+            getString(R.string.appearance_choose), summary)
+        presetAdapter.updateAppearance(value)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         if (::binding.isInitialized) {
+            outState.putBoolean("controls_hint_pending", startupHintPending)
             outState.putBoolean(STATE_SETTINGS, binding.settingsSheet.isVisible)
             outState.putBoolean(STATE_AMBIENT_PICKER, selectingAmbientPreset)
             outState.putString(STATE_PROPOSED_PRESET, proposedAmbientPreset)
@@ -598,12 +787,12 @@ open class MainActivity : AppCompatActivity() {
     /** Keep the sidebar name current; optionally flash it when a preset changes. */
     private fun showPresetName(name: String) {
         currentPresetName = name
-        binding.presetStatus.removeCallbacks(hidePresetName)
+        binding.presetHeader.removeCallbacks(hidePresetName)
         presetNameShownUntil = if (settings.showPresetNameDuringTransitions) {
             SystemClock.uptimeMillis() + PRESET_NAME_FLASH_MS
         } else 0L
         if (settings.showPresetNameDuringTransitions) {
-            binding.presetStatus.postDelayed(hidePresetName, PRESET_NAME_FLASH_MS)
+            binding.presetHeader.postDelayed(hidePresetName, PRESET_NAME_FLASH_MS)
         }
         updateTopLabel()
     }
@@ -611,21 +800,24 @@ open class MainActivity : AppCompatActivity() {
     private fun updateTopLabel() {
         updateCastButton()
         updateScreenOverlays()
-        if (receivingLive || launchedFromAmbientPicker) { binding.presetStatus.isVisible = false; return }
-        val label = binding.presetStatus
-        val message = statusMessage
-        if (message != null) {
-            label.setText(message)
-            label.isVisible = true
-            return
-        }
-        // Not with the settings sheet open: in landscape the sheet reaches the top, under the name.
+        val panelOpen = binding.settingsSheet.isVisible || binding.playlistPanel.isVisible
+        surfaceView.importantForAccessibility = if (panelOpen || launchedFromAmbientPicker)
+            View.IMPORTANT_FOR_ACCESSIBILITY_NO else View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        surfaceView.contentDescription = getString(if (controlsShown)
+            R.string.controls_hide else R.string.welcome_reveal)
+        if (controlsShown || panelOpen || !foreground || receivingLive) hideControlsHint.run()
         val name = currentPresetName
-        val shown = binding.controlBar.isVisible ||
-            (settings.showPresetNameDuringTransitions && !binding.settingsSheet.isVisible &&
-                SystemClock.uptimeMillis() < presetNameShownUntil)
-        label.text = name
-        label.isVisible = name != null && shown
+        val message = statusMessage
+        val showHeader = foreground && !receivingLive && !launchedFromAmbientPicker && !panelOpen &&
+            (controlsShown || message != null || (name != null && settings.showPresetNameDuringTransitions &&
+                SystemClock.uptimeMillis() < presetNameShownUntil))
+        val titleLines = if (message == null) 1 else 2
+        if (binding.currentPresetLabel.maxLines != titleLines) binding.currentPresetLabel.maxLines = titleLines
+        binding.currentPresetLabel.text = message?.let(::getString) ?: name ?: getString(R.string.preset_none_selected)
+        presetLock.setExpanded(showHeader && controlsShown)
+        headerShown = showHeader
+        overlays.setVisible(binding.presetHeader, showHeader, OverlayMotion.Edge.TOP)
+        topUtilitiesMotion.moveBelow(if (showHeader) maxOf(binding.presetHeader.height, dp(48)) else 0)
     }
 
     private fun updateFpsReading() {
@@ -637,11 +829,8 @@ open class MainActivity : AppCompatActivity() {
         val visualShowing = foreground && !receivingLive && !launchedFromAmbientPicker &&
             !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible && !visualizationFailed
         val fpsShowing = visualShowing && settings.showFps
-        if (binding.fpsBadge.isVisible != fpsShowing) {
-            binding.fpsBadge.isVisible = fpsShowing
-            if (fpsShowing) updateFpsReading()
-            ViewCompat.requestApplyInsets(binding.root)
-        }
+        if (fpsShowing) updateFpsReading()
+        overlays.setVisible(binding.fpsBadge, fpsShowing, OverlayMotion.Edge.FADE)
 
         val allowTrack = visualShowing && settings.showTrackInfo
         if (!allowTrack && trackOverlayAllowed) surfaceView.milkDropRenderer.setTrackOverlay(null)
@@ -675,21 +864,20 @@ open class MainActivity : AppCompatActivity() {
 
     private fun updateCastButton() {
         val state = castState
-        val visible = binding.controlBar.isVisible && !receivingLive &&
+        val visible = controlsShown && !receivingLive &&
             !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible &&
-            (state.available || state.device != null)
-        if (binding.btnCast.isVisible != visible) {
-            binding.btnCast.isVisible = visible
-            ViewCompat.requestApplyInsets(binding.root)
-        }
+            foreground && castingController != null
+        topUtilitiesMotion.setCastVisible(visible)
         val label = when {
             state.disconnecting && state.connecting -> R.string.cast_disconnecting
             state.connecting -> R.string.cast_connecting
             state.device != null -> R.string.cast_stop
             else -> R.string.cast_start
         }
-        binding.castButtonText.setText(label)
-        binding.btnCast.contentDescription = getString(label)
+        if (binding.btnCast.contentDescription != getText(label)) {
+            binding.btnCast.setContentDescription(getText(label))
+            androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.btnCast, getText(label))
+        }
         val icon = when {
             state.connecting -> R.drawable.ic_cast_pending
             state.device != null -> R.drawable.ic_cast_off
@@ -724,9 +912,9 @@ open class MainActivity : AppCompatActivity() {
             audioCaptureManager.stopAll()
             touchInput.endGesture()
             surfaceView.onPause()
-            binding.settingsSheet.isVisible = false
-            binding.playlistPanel.isVisible = false
-            binding.controlBar.isVisible = false
+            overlays.setVisible(binding.settingsSheet, false, OverlayMotion.Edge.FADE)
+            overlays.setVisible(binding.playlistPanel, false, OverlayMotion.Edge.FADE)
+            setDockVisible(false)
             closePanelOnBack.isEnabled = false
             stopReceiverOnBack.isEnabled = true
             binding.receiverWaiting.text = getString(R.string.cast_receiving_from, sender)
@@ -760,48 +948,76 @@ open class MainActivity : AppCompatActivity() {
         val barPadding = Padding.of(binding.controlBar)
         val sheetPadding = Padding.of(binding.settingsSheet)
         val panelPadding = Padding.of(binding.playlistPanel)
-        val statusTopMargin = (binding.presetStatus.layoutParams as ViewGroup.MarginLayoutParams).topMargin
-        val castLayout = binding.btnCast.layoutParams as ViewGroup.MarginLayoutParams
-        val castMargin = castLayout.topMargin
-        val castHeight = castLayout.height
-        val fpsMargin = (binding.fpsBadge.layoutParams as ViewGroup.MarginLayoutParams).topMargin
-        binding.fpsBadge.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
-            if (bottom - top != oldBottom - oldTop) ViewCompat.requestApplyInsets(binding.root)
+        val headerMargin = dp(10)
+        binding.presetHeader.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
+            if (headerShown && bottom - top != oldBottom - oldTop) {
+                topUtilitiesMotion.moveBelow(bottom - top)
+                ViewCompat.requestApplyInsets(binding.root)
+            }
+        }
+        binding.root.addOnLayoutChangeListener { _, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+            if (right - left != oldRight - oldLeft || bottom - top != oldBottom - oldTop) {
+                ViewCompat.requestApplyInsets(binding.root)
+            }
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
             val bars = insets.getInsetsIgnoringVisibility(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
             binding.controlBar.updatePadding(
-                left = barPadding.left + bars.left, right = barPadding.right + bars.right,
+                left = barPadding.left, right = barPadding.right,
                 bottom = barPadding.bottom + bars.bottom,
             )
-            // A centered sheet may be entirely clear of the screen's side bars and cutouts.
-            val sheetWidth = binding.settingsSheet.layoutParams.width.takeIf { it > 0 } ?: binding.root.width
-            val sideGap = ((binding.root.width - sheetWidth) / 2).coerceAtLeast(0)
+            val cutout = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout())
+            val rootWidth = binding.root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val sheetWidth = binding.settingsSheet.layoutParams.width.takeIf { it > 0 } ?: rootWidth
+            val sideGap = ((rootWidth - sheetWidth) / 2).coerceAtLeast(0)
+            val sidePadding = (maxOf(bars.left, bars.right) - sideGap).coerceAtLeast(0)
             binding.settingsSheet.updatePadding(
-                left = sheetPadding.left + (bars.left - sideGap).coerceAtLeast(0),
-                top = sheetPadding.top + bars.top,
-                right = sheetPadding.right + (bars.right - sideGap).coerceAtLeast(0),
+                left = sheetPadding.left + sidePadding,
+                top = sheetPadding.top + cutout.top,
+                right = sheetPadding.right + sidePadding,
                 bottom = sheetPadding.bottom + bars.bottom,
             )
             binding.playlistPanel.updatePadding(
                 left = panelPadding.left + bars.left, top = panelPadding.top + bars.top,
                 right = panelPadding.right + bars.right, bottom = panelPadding.bottom + bars.bottom,
             )
-            binding.presetStatus.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                val castSpace = if (binding.btnCast.isVisible) castMargin + castHeight else 0
-                val fpsSpace = if (binding.fpsBadge.isVisible) fpsMargin + binding.fpsBadge.height else 0
-                val gap = (STATUS_TOP_GAP_DP * resources.displayMetrics.density).roundToInt()
-                topMargin = statusTopMargin + bars.top + castSpace + fpsSpace + gap
+            binding.presetHeader.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = headerMargin + bars.top
+                leftMargin = dp(12) + bars.left
+                rightMargin = dp(12) + bars.right
             }
-            binding.btnCast.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = castMargin + bars.top
-                marginEnd = castMargin + if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) bars.left else bars.right
+            binding.topUtilities.updateLayoutParams<ViewGroup.MarginLayoutParams> {
+                topMargin = headerMargin + bars.top
+                leftMargin = dp(12) + bars.left
+                rightMargin = dp(12) + bars.right
             }
-            binding.fpsBadge.updateLayoutParams<ViewGroup.MarginLayoutParams> {
-                topMargin = bars.top + if (binding.btnCast.isVisible) castMargin + castHeight + fpsMargin else fpsMargin
-                marginEnd = fpsMargin + if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) bars.left else bars.right
+            topUtilitiesMotion.refreshDirection()
+            binding.dockContainer.updateLayoutParams<FrameLayout.LayoutParams> {
+                // Compact portrait widths keep the full 48dp touch targets.
+                leftMargin = dp(10) + bars.left
+                rightMargin = dp(10) + bars.right
+            }
+            if (splitControls) {
+                val rootHeight = binding.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+                // Reserve the entire FPS/Cast row and its gap even while those controls animate away.
+                val utilitiesBottom = bars.top + headerMargin + maxOf(binding.presetHeader.height, dp(48)) +
+                    dp(6) + binding.topUtilities.layoutParams.height
+                val useArc = rootHeight - utilitiesBottom >= dp(PresetCorner.SIZE + 6) &&
+                    rootWidth - bars.left - bars.right >= dp(PresetCorner.SIZE + 224) &&
+                    bars.bottom <= PresetCorner.bottomClearance(this) && resources.configuration.fontScale < 1.25f
+                arrangePresetCorner(useArc)
+                landscapePresetPanel.updateLayoutParams<FrameLayout.LayoutParams> {
+                    rightMargin = bars.right + if (useArc) 0 else dp(12)
+                    bottomMargin = if (useArc) 0 else dp(12) + bars.bottom
+                }
+            }
+            if (binding.mediaDock.parent == binding.root) {
+                binding.mediaDock.updateLayoutParams<FrameLayout.LayoutParams> {
+                    leftMargin = dp(12) + bars.left
+                    bottomMargin = dp(12) + bars.bottom
+                }
             }
             insets
         }
@@ -820,59 +1036,122 @@ open class MainActivity : AppCompatActivity() {
         applyOrientation(newConfig.orientation)
     }
 
-    /**
-     * Portrait: preset controls, a divider, then the media keys below. Landscape: a single row —
-     * preset controls (Settings last), a vertical divider, then the media keys.
-     */
     private fun applyOrientation(orientation: Int) {
         val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
         val density = resources.displayMetrics.density
-        binding.controlRows.orientation = if (landscape) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
-        binding.presetControls.updateLayoutParams<LinearLayout.LayoutParams> {
-            width = if (landscape) 0 else ViewGroup.LayoutParams.MATCH_PARENT
-            weight = if (landscape) 1f else 0f
-        }
-        binding.controlDivider.updateLayoutParams<LinearLayout.LayoutParams> {
-            val gap = (DIVIDER_GAP_DP * density).toInt()
-            if (landscape) {
-                width = density.toInt().coerceAtLeast(1)
-                height = (LANDSCAPE_DIVIDER_HEIGHT_DP * density).toInt()
-                setMargins(gap, 0, gap, 0)
-            } else {
-                width = ViewGroup.LayoutParams.MATCH_PARENT
-                height = density.toInt().coerceAtLeast(1)
-                setMargins(0, gap, 0, gap)
+        val split = (landscape || isTelevision()) && resources.configuration.screenWidthDp >= 520
+        val stacked = split || resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale >= 1.3f
+        binding.presetControls.orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
+        for (row in listOf(binding.presetNav, binding.presetTools)) {
+            row.updateLayoutParams<LinearLayout.LayoutParams> {
+                width = if (stacked) ViewGroup.LayoutParams.MATCH_PARENT else 0
+                weight = if (stacked) 0f else 1f
             }
         }
+        if (split != splitControls) {
+            splitControls = split
+            val presetPanel = binding.presetControls
+            val media = binding.mediaDock
+            (presetPanel.parent as ViewGroup).removeView(presetPanel)
+            (media.parent as ViewGroup).removeView(media)
+            if (split) {
+                binding.root.addView(presetPanel, binding.root.indexOfChild(binding.topUtilities),
+                    FrameLayout.LayoutParams(dp(244), -2, android.view.Gravity.BOTTOM or android.view.Gravity.RIGHT))
+                presetPanel.setPadding(dp(18), dp(10), dp(8), dp(8))
+                binding.root.addView(media, binding.root.indexOfChild(binding.topUtilities),
+                    FrameLayout.LayoutParams(-2, -2, android.view.Gravity.BOTTOM or android.view.Gravity.LEFT))
+                media.setPadding(dp(8), dp(4), dp(8), dp(4))
+            } else {
+                binding.controlRows.addView(presetPanel, 0, LinearLayout.LayoutParams(-1, -2))
+                presetPanel.setPadding(0, 0, 0, 0)
+                binding.controlRows.addView(media, LinearLayout.LayoutParams(-1, -2))
+                media.setPadding(0, 0, 0, 0)
+            }
+            binding.trackInfo.updateLayoutParams<LinearLayout.LayoutParams> { width = if (split) dp(192) else -1 }
+        }
+        if (!split) arrangePresetCorner(false)
+        val compactMedia = landscape || isTelevision()
+        for (button in listOf(binding.btnMediaPrevious, binding.btnMediaPlayPause, binding.btnMediaNext)) {
+            button.updateLayoutParams<LinearLayout.LayoutParams> { width = dp(if (compactMedia) 48 else 64) }
+            val padding = dp(if (compactMedia) 14 else 11)
+            button.setPadding(padding, padding, padding, padding)
+        }
+        overlays.reset(binding.dockContainer, controlsShown && !split)
+        overlays.reset(binding.presetControls, presetCorner == null && (!split || controlsShown))
+        presetCorner?.let { overlays.reset(it, controlsShown) }
+        overlays.reset(binding.mediaDock, !split || controlsShown)
+        applyAppearance(appearance)
         binding.settingsSheet.updateLayoutParams<FrameLayout.LayoutParams> {
             width = if (landscape) minOf((LANDSCAPE_SHEET_WIDTH_DP * density).toInt(),
                 resources.displayMetrics.widthPixels) else ViewGroup.LayoutParams.MATCH_PARENT
-            height = if (landscape) ViewGroup.LayoutParams.MATCH_PARENT else ViewGroup.LayoutParams.WRAP_CONTENT
-        }
-        binding.settingsScroll.updateLayoutParams<LinearLayout.LayoutParams> {
-            height = if (landscape) 0 else ViewGroup.LayoutParams.WRAP_CONTENT
-            weight = if (landscape) 1f else 0f
+            height = ViewGroup.LayoutParams.MATCH_PARENT
         }
         ViewCompat.requestApplyInsets(binding.root)
+    }
+
+    private fun arrangePresetCorner(useArc: Boolean) {
+        val oldCorner = presetCorner
+        if (useArc == (oldCorner != null)) return
+        val buttons = listOf(binding.btnPrevious, binding.btnNext, binding.btnShuffle,
+            binding.btnFavourite, binding.btnPlaylist, binding.btnSettings)
+        if (useArc) {
+            val corner = PresetCorner(this).apply { appearance = this@MainActivity.appearance }
+            presetCorner = corner
+            for (button in buttons) {
+                (button.parent as ViewGroup).removeView(button)
+                button.updatePadding(top = 0, bottom = 0)
+                corner.addView(button, ViewGroup.LayoutParams(dp(PresetCorner.BUTTON_WIDTH), dp(PresetCorner.BUTTON_HEIGHT)))
+            }
+            binding.root.addView(corner, binding.root.indexOfChild(binding.topUtilities),
+                FrameLayout.LayoutParams(dp(PresetCorner.SIZE), dp(PresetCorner.SIZE),
+                    android.view.Gravity.BOTTOM or android.view.Gravity.RIGHT))
+        } else if (oldCorner != null) {
+            buttons.forEachIndexed { index, button ->
+                oldCorner.removeView(button)
+                button.updatePadding(top = dp(6), bottom = dp(6))
+                val row = if (index < 3) binding.presetNav else binding.presetTools
+                row.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+            }
+            overlays.reset(oldCorner, false)
+            binding.root.removeView(oldCorner)
+            presetCorner = null
+        }
+        overlays.reset(binding.presetControls, !useArc && (!splitControls || controlsShown))
+        presetCorner?.let { overlays.reset(it, controlsShown) }
+    }
+
+    override fun onStart() {
+        if (::binding.isInitialized) PlaybackAudioAccess.setHostActive(this, true)
+        super.onStart()
+    }
+
+    override fun onStop() {
+        if (::audioCaptureManager.isInitialized && !launchedFromAmbientPicker) pauseAudioCapture()
+        PlaybackAudioAccess.setHostActive(this, false)
+        if (isFinishing && !launchedFromAmbientPicker) PlaybackAudioAccess.close()
+        super.onStop()
     }
 
     override fun onResume() {
         super.onResume()
         if (graphicsBlocked) return
         foreground = true
+        val savedAppearance = appearancePreferences.read()
+        if (savedAppearance != appearance) applyAppearance(savedAppearance)
         if (!launchedFromAmbientPicker) AmbientAudio.setMainForeground(this, true)
         val mode = settings.touchMode
         if (binding.spinnerTouchMode.selectedItemPosition != mode.ordinal) {
             touchInput.endGesture()
             binding.spinnerTouchMode.setSelection(mode.ordinal)
         }
+        binding.switchAutoAdvance.isChecked = settings.autoAdvanceEnabled
         updatingControls = true
         binding.switchShowFps.isChecked = settings.showFps
         updatingControls = false
         updateWallpaperSettings()
         syncTrackInfoSettings()
-        updateScreenOverlays()
-        binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
+        updateTopLabel()
+        binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
         if (binding.settingsSheet.isVisible) refreshSettingsInfo.run()
         if (!launchedFromAmbientPicker) surfaceView.onResume()
         castingController?.start()
@@ -892,6 +1171,7 @@ open class MainActivity : AppCompatActivity() {
         }
         if (storageAccess) surfaceView.milkDropRenderer.refreshCustomTransitions()
         hadStorageAccess = storageAccess
+        showStartupHintIfReady()
     }
 
     /** Observe at the Activity boundary so buttons, sliders and the preset list still feed touches. */
@@ -966,12 +1246,13 @@ open class MainActivity : AppCompatActivity() {
         super.onPause()
         if (graphicsBlocked) return
         foreground = false
+        updateCastButton()
         if (BuildConfig.HAS_NOTIFICATION_ACCESS) nowPlayingMonitor.stop()
         updateScreenOverlays()
-        binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
+        binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
         (binding.castButtonIcon.drawable as? Animatable)?.stop()
         tvReceiver?.stop()
-        castingController?.pause()
+        castingController?.pause(ending = isFinishing)
         consumedRemoteKeys.clear()
         // Keep explicit capture running through brief pauses, as before. Yield when a wallpaper
         // or dream is visible so the two visualizers do not open competing readers.
@@ -996,13 +1277,14 @@ open class MainActivity : AppCompatActivity() {
             audioCaptureManager.onAutomaticSourceChanged = null
             audioCaptureManager.setPlaybackProjection(null)
         }
+        PlaybackAudioAccess.setHostActive(this, false)
         PlaybackAudioAccess.removeListener(playbackAccessChanged)
         PlaybackAudioAccess.removeEndedListener(playbackAccessEnded)
         AmbientAudio.removeVisibilityListener(ambientAudioStarted)
         if (::binding.isInitialized) {
-            binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
+            binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
             binding.playlistSearch.removeCallbacks(pendingSearch)
-            binding.presetStatus.removeCallbacks(hidePresetName)
+            binding.presetHeader.removeCallbacks(hidePresetName)
         }
         searchExecutor.shutdownNow()
         ratingsWriter.shutdown() // lets a pending save finish
@@ -1079,6 +1361,9 @@ open class MainActivity : AppCompatActivity() {
         }
         binding.btnShuffle.setOnClickListener { toggleShuffle() }
         binding.btnPlaylist.setOnClickListener { openPlaylistPanel() }
+        binding.controlBar.isVisible = true
+        binding.btnHoldPreset.setOnClickListener { binding.switchAutoAdvance.isChecked = !autoAdvanceEnabled }
+        updateHoldButton()
         binding.btnSettings.setOnClickListener { openSettingsSheet() }
         binding.btnFavourite.setOnClickListener {
             val path = currentPresetPath ?: return@setOnClickListener
@@ -1090,6 +1375,12 @@ open class MainActivity : AppCompatActivity() {
         binding.btnMediaPrevious.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) }
         binding.btnMediaPlayPause.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) }
         binding.btnMediaNext.setOnClickListener { dispatchMediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) }
+    }
+
+    private fun updateHoldButton() {
+        binding.btnHoldPreset.isActivated = !autoAdvanceEnabled
+        ViewCompat.setStateDescription(binding.btnHoldPreset,
+            getString(if (autoAdvanceEnabled) R.string.state_off else R.string.state_on))
     }
 
     private fun updateFavouriteButton() {
@@ -1109,14 +1400,41 @@ open class MainActivity : AppCompatActivity() {
         )
     }
 
-    private fun setupSettingsSheet() {
-        binding.btnWirelessDisplay.isVisible = WirelessDisplaySettings.available(this)
-        binding.wirelessDisplayDescription.isVisible = binding.btnWirelessDisplay.isVisible
-        binding.btnWirelessDisplay.setOnClickListener {
-            if (!(castingController?.openWirelessDisplaySettings() ?: WirelessDisplaySettings.open(this))) {
-                Toast.makeText(this, R.string.cast_wireless_unavailable, Toast.LENGTH_LONG).show()
+    private fun groupSettingsControls() {
+        val content = binding.settingsContent
+        val boundaries = setOf<View>(binding.visualSettingsHeading, binding.audioSettingsHeading,
+            binding.controlsSettingsHeading, binding.appearanceSettingsHeading, binding.wallpaperSection, binding.engineInfo)
+        val rows = (0 until content.childCount).map(content::getChildAt)
+        var card: LinearLayout? = null
+        for (row in rows) {
+            if (row in boundaries) {
+                card = null
+            } else {
+                val group = card ?: LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(12), dp(4), dp(12), dp(8))
+                    content.addView(this, content.indexOfChild(row), LinearLayout.LayoutParams(-1, -2))
+                    card = this
+                    settingsCards.add(this)
+                }
+                val params = row.layoutParams
+                content.removeView(row)
+                group.addView(row, params)
             }
         }
+    }
+
+    private fun setupSettingsSheet() {
+        binding.btnControlsHelp.setOnClickListener { showWelcome(firstRun = false) }
+        binding.btnAppearance.setOnClickListener {
+            showAppearancePicker(this, appearance) {
+                appearancePreferences.save(it)
+                applyAppearance(it)
+            }
+        }
+        binding.switchShowFps.isVisible = !launchedFromAmbientPicker
+        binding.engineLiveInfo.isVisible = !launchedFromAmbientPicker
+        groupSettingsControls()
         listOf(binding.switchAutoAdvance, binding.switchBeatCuts, binding.switchPresetNameDuringTransitions,
             binding.switchScreenDependentRendering, binding.switchShowFps, binding.switchStereoInternalAudio,
             binding.switchTrackInfo, binding.switchAlbumArt, binding.switchSingleVisual,
@@ -1141,7 +1459,7 @@ open class MainActivity : AppCompatActivity() {
             settings.showPresetNameDuringTransitions = checked
             if (!checked) {
                 presetNameShownUntil = 0L
-                binding.presetStatus.removeCallbacks(hidePresetName)
+                binding.presetHeader.removeCallbacks(hidePresetName)
             }
             updateTopLabel()
         }
@@ -1169,6 +1487,7 @@ open class MainActivity : AppCompatActivity() {
             autoAdvanceEnabled = checked
             settings.autoAdvanceEnabled = checked
             surfaceView.milkDropRenderer.autoAdvanceEnabled = checked
+            updateHoldButton()
         }
         binding.switchBeatCuts.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener
@@ -1473,10 +1792,26 @@ open class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun configureTimingSpinner(spinner: Spinner, labels: Int, index: Int) {
-        spinner.adapter = ArrayAdapter.createFromResource(this, labels, android.R.layout.simple_spinner_item).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+    private fun settingsDropdown(labels: List<CharSequence>): ArrayAdapter<CharSequence> =
+        object : ArrayAdapter<CharSequence>(this, android.R.layout.simple_spinner_item, labels) {
+            init {
+                setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
+            }
+
+            override fun getView(position: Int, view: View?, parent: ViewGroup): View =
+                (super.getView(position, view, parent) as TextView).apply {
+                    setTextColor(appearance.primary)
+                }
+
+            override fun getDropDownView(position: Int, view: View?, parent: ViewGroup): View =
+                (super.getDropDownView(position, view, parent) as TextView).apply {
+                    // Popup rows are outside the Settings view tree and may be recycled.
+                    setTextColor(appearance.primary)
+                }
         }
+
+    private fun configureTimingSpinner(spinner: Spinner, labels: Int, index: Int) {
+        spinner.adapter = settingsDropdown(resources.getTextArray(labels).toList())
         spinner.setSelection(index)
     }
 
@@ -1493,10 +1828,9 @@ open class MainActivity : AppCompatActivity() {
         val values = FrameRates.available(castingFrameRateLimited())
         val selected = FrameRates.effective(FrameRates.options[fpsIndex], castingFrameRateLimited())
         binding.spinnerFrameRate.onItemSelectedListener = null
-        binding.spinnerFrameRate.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item,
-            values.map { if (it == 0) getString(R.string.fps_max) else "$it FPS" }).apply {
-            setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        }
+        binding.spinnerFrameRate.adapter = settingsDropdown(
+            values.map { if (it == 0) getString(R.string.fps_max) else "$it FPS" },
+        )
         binding.spinnerFrameRate.setSelection(values.indexOf(selected).coerceAtLeast(0))
         // Adapter changes can deliver a delayed selection event; ignore unchanged selections.
         binding.spinnerFrameRate.onUserSelection { index ->
@@ -1546,13 +1880,16 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun openSettingsSheet() {
-        if (!binding.settingsSheet.isVisible) restoreControlsAfterSettings = binding.controlBar.isVisible
-        binding.controlBar.isVisible = false
-        binding.settingsSheet.isVisible = true
+        val opening = !binding.settingsSheet.isVisible
+        if (opening) restoreControlsAfterSettings = controlsShown
+        setDockVisible(false)
+        overlays.setVisible(binding.settingsSheet, true, OverlayMotion.Edge.BOTTOM)
         binding.engineAppVersion.text = getString(R.string.engine_app_version, BuildConfig.VERSION_NAME)
+        binding.engineVersionInfo.text = getString(R.string.engine_version_info,
+            BuildConfig.PROJECTM_VERSION, BuildConfig.PROJECTM_EVAL_VERSION)
         binding.engineUpstreamInfo.text = getString(R.string.engine_upstream_info,
             BuildConfig.PROJECTM_VERSION, BuildConfig.PROJECTM_COMMIT)
-        binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
+        binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
         refreshSettingsInfo.run()
         binding.settingsScroll.scrollTo(0, 0)
         closePanelOnBack.isEnabled = true
@@ -1561,23 +1898,28 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun closeSettingsSheet() {
-        if (launchedFromAmbientPicker) {
-            finish()
-            return
-        }
+        if (closingPanel) return
+        closingPanel = true
         val showControls = restoreControlsAfterSettings
-        binding.engineLiveInfo.removeCallbacks(refreshSettingsInfo)
-        binding.settingsSheet.isVisible = false
-        binding.controlBar.isVisible = showControls
-        closePanelOnBack.isEnabled = showControls || binding.playlistPanel.isVisible
-        if (remoteNavigation && showControls) binding.btnSettings.requestFocus()
-        updateTopLabel()
+        binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
+        overlays.setVisible(binding.settingsSheet, false, OverlayMotion.Edge.BOTTOM) {
+            closingPanel = false
+            if (launchedFromAmbientPicker) {
+                finish()
+            } else {
+                setDockVisible(showControls)
+                closePanelOnBack.isEnabled = showControls || binding.playlistPanel.isVisible
+                if (remoteNavigation && showControls) binding.btnSettings.requestFocus()
+                updateTopLabel()
+            }
+        }
     }
 
     private fun setupPlaylistPanel() {
         binding.playlistRecyclerView.layoutManager = LinearLayoutManager(this)
         presetAdapter = PresetListAdapter(
             ratings = { ratings },
+            appearance = appearance,
             onHeaderFocus = { search ->
                 when {
                     search -> binding.playlistSearch.requestFocus()
@@ -1652,26 +1994,39 @@ open class MainActivity : AppCompatActivity() {
         ViewCompat.setStateDescription(binding.btnFavouritesOnly, description)
     }
 
-    private fun openPlaylistPanel(restoreControls: Boolean = binding.controlBar.isVisible) {
+    private fun openPlaylistPanel(restoreControls: Boolean = controlsShown) {
         restoreControlsAfterPlaylist = restoreControls
-        binding.controlBar.isVisible = false
-        binding.playlistSearch.setText("")
-        binding.playlistPanel.isVisible = true
+        libraryReturnFocus = currentFocus
+        setDockVisible(false)
+        if (selectingAmbientPreset) {
+            savedLibraryQuery = binding.playlistSearch.text.toString()
+            savedLibraryFavourites = favouritesOnly
+            favouritesOnly = false
+            binding.playlistSearch.setText("")
+        }
+        val highlight = if (selectingAmbientPreset) proposedAmbientPreset else currentPresetPath
+        val query = binding.playlistSearch.text.toString()
+        val entries = PresetSearch.filter(visibleEntries(), query)
+        updateFavouritesOnlyButton()
+        overlays.setVisible(binding.playlistPanel, true, OverlayMotion.Edge.BOTTOM)
         closePanelOnBack.isEnabled = true
         updateTopLabel()
-
-        val entries = visibleEntries()
-        showSearchResults(entries, "")
-        val highlight = if (selectingAmbientPreset) proposedAmbientPreset else currentPresetPath
+        showSearchResults(entries, query)
         val current = entries.indexOfFirst { it.path == highlight }
-        if (current >= 0) binding.playlistRecyclerView.scrollToPosition(current)
+        val layout = binding.playlistRecyclerView.layoutManager
+        if (selectingAmbientPreset || libraryScrollState == null) {
+            if (current >= 0) layout?.scrollToPosition(current)
+        } else {
+            layout?.onRestoreInstanceState(libraryScrollState)
+        }
         if (remoteNavigation) {
             if (selectingAmbientPreset) binding.btnCancelVisualSelection.requestFocus()
             else binding.btnClosePlaylist.requestFocus()
             binding.playlistRecyclerView.post {
-                if (binding.playlistPanel.isVisible) {
-                    binding.playlistRecyclerView.layoutManager?.findViewByPosition(current.coerceAtLeast(0))?.requestFocus()
-                }
+                if (!binding.playlistPanel.isVisible) return@post
+                if (selectingAmbientPreset) {
+                    layout?.findViewByPosition(current.coerceAtLeast(0))?.requestFocus()
+                } else presetAdapter.focusLastRow(binding.playlistRecyclerView, 0)
             }
         }
     }
@@ -1681,7 +2036,11 @@ open class MainActivity : AppCompatActivity() {
         if (favouritesOnly) presetEntries.filter { ratings.isFavourite(it.path) } else presetEntries
 
     private fun closePlaylistPanel() {
-        val returnView = ambientSelectionReturnView
+        if (closingPanel) return
+        closingPanel = true
+        val returnView = ambientSelectionReturnView ?: libraryReturnFocus
+        val ambientPicker = selectingAmbientPreset
+        if (!ambientPicker) libraryScrollState = binding.playlistRecyclerView.layoutManager?.onSaveInstanceState()
         if (selectingAmbientPreset) {
             selectingAmbientPreset = false
             proposedAmbientPreset = null
@@ -1698,12 +2057,20 @@ open class MainActivity : AppCompatActivity() {
         // swallowing taps meant for) the controls.
         binding.playlistSearch.clearFocus()
         WindowCompat.getInsetsController(window, binding.playlistSearch).hide(WindowInsetsCompat.Type.ime())
-        binding.playlistPanel.isVisible = false
-        binding.controlBar.isVisible = restoreControlsAfterPlaylist
+        overlays.setVisible(binding.playlistPanel, false, OverlayMotion.Edge.BOTTOM) {
+        if (ambientPicker) {
+            favouritesOnly = savedLibraryFavourites
+            binding.playlistSearch.setText(savedLibraryQuery)
+            updateFavouritesOnlyButton()
+        }
+        libraryReturnFocus = null
+        setDockVisible(restoreControlsAfterPlaylist)
         closePanelOnBack.isEnabled = restoreControlsAfterPlaylist || binding.settingsSheet.isVisible
         if (remoteNavigation && restoreControlsAfterPlaylist) binding.btnPlaylist.requestFocus()
         if (remoteNavigation && returnView?.isVisible == true) returnView.requestFocus()
+        closingPanel = false
         updateTopLabel()
+        }
     }
 
     /**
@@ -1743,10 +2110,25 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun toggleControlBar() {
-        binding.controlBar.isVisible = !binding.controlBar.isVisible
-        closePanelOnBack.isEnabled = binding.controlBar.isVisible
-        if (remoteNavigation && binding.controlBar.isVisible) binding.btnNext.requestFocus()
+        setDockVisible(!controlsShown)
+        closePanelOnBack.isEnabled = controlsShown
         updateTopLabel()
+        if (controlsShown) revealDock()
+    }
+
+    private fun setDockVisible(show: Boolean) {
+        if (controlsShown == show) return
+        controlsShown = show
+        if (!splitControls) {
+            overlays.setVisible(binding.dockContainer, show, OverlayMotion.Edge.BOTTOM)
+        } else {
+            overlays.setVisible(landscapePresetPanel, show, OverlayMotion.Edge.BOTTOM)
+            overlays.setVisible(binding.mediaDock, show, OverlayMotion.Edge.BOTTOM)
+        }
+    }
+
+    private fun revealDock() {
+        if (remoteNavigation) binding.btnNext.requestFocus()
     }
 
     private fun isTelevision(): Boolean =
@@ -1754,10 +2136,10 @@ open class MainActivity : AppCompatActivity() {
             packageManager.hasSystemFeature(PackageManager.FEATURE_LEANBACK)
 
     private fun showRemoteControls() {
-        binding.controlBar.isVisible = true
+        setDockVisible(true)
         closePanelOnBack.isEnabled = true
-        binding.btnNext.requestFocus()
         updateTopLabel()
+        revealDock()
     }
 
     private fun hideRemoteControls() {
@@ -1767,7 +2149,7 @@ open class MainActivity : AppCompatActivity() {
             cancelPendingInputEvents()
             clearFocus()
         }
-        binding.controlBar.isVisible = false
+        setDockVisible(false)
         closePanelOnBack.isEnabled = false
         updateTopLabel()
     }
@@ -1794,7 +2176,7 @@ open class MainActivity : AppCompatActivity() {
         if (navigationKey && event.action == KeyEvent.ACTION_DOWN) {
             remoteNavigation = true
             if (!binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible) {
-                if (!binding.controlBar.isVisible) {
+                if (!controlsShown) {
                     consumedRemoteKeys.add(key)
                     if (event.repeatCount == 0) {
                         when (key) {
@@ -1812,15 +2194,15 @@ open class MainActivity : AppCompatActivity() {
                     hideRemoteControls()
                     return true
                 }
-                if (key == KeyEvent.KEYCODE_DPAD_UP && binding.btnCast.isVisible &&
-                    currentFocus != binding.btnCast) {
+                if (key == KeyEvent.KEYCODE_DPAD_DOWN && binding.btnCast.isVisible && binding.btnCast.isEnabled &&
+                    currentFocus == binding.btnHoldPreset) {
                     consumedRemoteKeys.add(key)
                     binding.btnCast.requestFocus()
                     return true
                 }
-                if (key == KeyEvent.KEYCODE_DPAD_DOWN && currentFocus == binding.btnCast) {
+                if (key == KeyEvent.KEYCODE_DPAD_UP && currentFocus == binding.btnCast) {
                     consumedRemoteKeys.add(key)
-                    binding.btnSettings.requestFocus()
+                    if (!binding.btnHoldPreset.requestFocus()) binding.btnNext.requestFocus()
                     return true
                 }
                 if (currentFocus == null) {
@@ -1900,7 +2282,7 @@ open class MainActivity : AppCompatActivity() {
             }
             Toast.makeText(this, R.string.presets_storage_unavailable, Toast.LENGTH_LONG).show()
         }
-        startPersistedAudioSource()
+        finishStartupPermissions()
     }
 
     private fun startPersistedAudioSource() = startAudioInput(settings.audioInput)
@@ -2025,8 +2407,6 @@ open class MainActivity : AppCompatActivity() {
         const val SEARCH_DEBOUNCE_MS = 250L
         const val STATUS_TOP_GAP_DP = 12
         const val PRESET_NAME_FLASH_MS = 2000L
-        const val DIVIDER_GAP_DP = 4
-        const val LANDSCAPE_DIVIDER_HEIGHT_DP = 32
         const val LANDSCAPE_SHEET_WIDTH_DP = 560
 
         // 0 = uncapped ("Max"). Index 0 (30fps) is the default performance-friendly setting.

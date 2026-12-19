@@ -14,6 +14,8 @@ import com.milkdrop.visualizer.R
 import com.milkdrop.visualizer.presets.PresetPaths
 import com.milkdrop.visualizer.render.GraphicsSupport
 import com.milkdrop.visualizer.render.MilkDropSurfaceView
+import com.milkdrop.visualizer.ui.AppearancePreferences
+import com.milkdrop.visualizer.ui.dp
 
 class MilkDropDreamService : DreamService() {
     private var surface: MilkDropSurfaceView? = null
@@ -40,6 +42,10 @@ class MilkDropDreamService : DreamService() {
         val margin = (12 * resources.displayMetrics.density).toInt()
         val exit = Button(this).apply {
             setText(R.string.dream_exit)
+            isAllCaps = false
+            minimumHeight = dp(48)
+            setPadding(dp(16), 0, dp(16), 0)
+            AppearancePreferences(this@MilkDropDreamService).read().stylePrimary(this)
             setOnClickListener { finish() }
         }
         root.addView(exit, FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT,

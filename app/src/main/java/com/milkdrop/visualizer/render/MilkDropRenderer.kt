@@ -55,7 +55,6 @@ class MilkDropRenderer(
     private val pendingTrackChange = AtomicReference<TrackChange?>(null)
     @Volatile internal var touchMotion = TouchMotion.Neutral
     @Volatile internal var outputScale = 1f
-    @Volatile internal var showAmbientFps = false
     private var appliedTouchMotion = TouchMotion.Neutral
 
     /** Transfers ownership of the bitmap to the render thread. A null clears the overlay. */
@@ -335,8 +334,7 @@ class MilkDropRenderer(
         }
         val presentationTime = System.nanoTime()
         pendingTrackChange.getAndSet(null)?.let { presentation.setTrack(it.bitmap, presentationTime) }
-        presentation.render(handle, viewportWidth, viewportHeight, target,
-            if (showAmbientFps) reportedFps else 0, presentationTime)
+        presentation.render(handle, viewportWidth, viewportHeight, target, presentationTime)
         visualOutput?.draw(viewportWidth, viewportHeight)
         reportPresetChange()
         performanceHints.onFrameEnd(System.nanoTime())

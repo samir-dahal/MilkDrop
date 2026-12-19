@@ -35,7 +35,10 @@ class PlaybackProjectionService : Service() {
             projection = token
             return token
         }
-        fun clearListener() { ended = null }
+        fun stopCapture() {
+            ended = null
+            closeProjection()
+        }
     }
 
     override fun onCreate() {
@@ -61,6 +64,13 @@ class PlaybackProjectionService : Service() {
         return START_NOT_STICKY
     }
     override fun onBind(intent: Intent): IBinder = SessionBinder()
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        PlaybackAudioAccess.close()
+        closeProjection()
+        stopSelf()
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
         closeProjection()
         if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE)

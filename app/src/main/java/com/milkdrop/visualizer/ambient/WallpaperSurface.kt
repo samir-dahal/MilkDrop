@@ -30,12 +30,16 @@ internal class WallpaperSurface(private val renderer: MilkDropRenderer) {
     private var rendererStarted = false
     private var frameInterval = 0L
     private var nextFrame = 0L
+    private val retryFrame = Runnable { scheduleFrames() }
 
     private val frames = object : Choreographer.FrameCallback {
         override fun doFrame(frameTimeNanos: Long) {
             if (!visible || window == null) return
             if (frameInterval == 0L || frameTimeNanos >= nextFrame - VSYNC_SLACK_NANOS) {
-                if (!drawFrame()) return
+                if (!drawFrame()) {
+                    if (window?.isValid == true) handler.postDelayed(retryFrame, 250L)
+                    return
+                }
                 nextFrame = if (frameTimeNanos - nextFrame > frameInterval) frameTimeNanos + frameInterval
                     else nextFrame + frameInterval
             }
@@ -68,6 +72,7 @@ internal class WallpaperSurface(private val renderer: MilkDropRenderer) {
     fun setVisible(visible: Boolean) {
         handler.post {
             this.visible = visible
+            nextFrame = 0
             scheduleFrames()
         }
     }
@@ -79,6 +84,7 @@ internal class WallpaperSurface(private val renderer: MilkDropRenderer) {
     }
 
     private fun scheduleFrames() {
+        handler.removeCallbacks(retryFrame)
         val vsync = Choreographer.getInstance()
         vsync.removeFrameCallback(frames)
         if (visible && window != null) vsync.postFrameCallback(frames)
@@ -137,6 +143,7 @@ internal class WallpaperSurface(private val renderer: MilkDropRenderer) {
         if (handler.post {
                 try {
                     Choreographer.getInstance().removeFrameCallback(frames)
+                    handler.removeCallbacks(retryFrame)
                     window = null
                     releaseEgl()
                 } finally {

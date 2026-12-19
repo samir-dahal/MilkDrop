@@ -1,0 +1,328 @@
+package com.milkdrop.visualizer.ui
+
+import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.StateListDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.SeekBar
+import android.widget.Spinner
+import android.widget.TextView
+import androidx.appcompat.widget.AppCompatSpinner
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.graphics.ColorUtils
+import androidx.core.view.ViewCompat
+import com.milkdrop.visualizer.R
+import kotlin.math.roundToInt
+
+internal data class Appearance(
+    val palette: Int = 0,
+    val customAccent: Int = accents[0],
+    val highContrast: Boolean = false,
+    val customPanel: Int = panels[0],
+    val customTransparency: Int = DEFAULT_TRANSPARENCY,
+) {
+    val panel = if (palette == CUSTOM) customPanel else panels[palette]
+    val accent = if (palette == CUSTOM) customAccent else accents[palette]
+    private val onAccent = readableText(accent)
+    val primary = readableText(panel)
+    val overlayColor: Int = if (highContrast) panel else {
+        val transparency = if (palette == CUSTOM) customTransparency else DEFAULT_TRANSPARENCY
+        val opacity = ((100 - transparency) * 2.55f).roundToInt()
+        val toward = readableText(primary)
+        fun worstContrast(candidate: Int): Double =
+            contrast(primary, ColorUtils.compositeColors(ColorUtils.setAlphaComponent(candidate, opacity), primary))
+        // At high transparency even pure black or white cannot hold contrast over every preset.
+        // Keep the requested tint and alpha there, and back the controls separately.
+        val fill = if (worstContrast(toward) >= 4.5) adjustForContrast(panel, toward, ::worstContrast) else panel
+        ColorUtils.setAlphaComponent(fill, opacity)
+    }
+    private val needsBackdrop =
+        contrast(primary, ColorUtils.compositeColors(overlayColor, primary)) < 4.5
+    private val controlSurface = if (needsBackdrop) panel else overlayColor
+    private val darkestOverlay = ColorUtils.compositeColors(controlSurface, Color.BLACK)
+    private val lightestOverlay = ColorUtils.compositeColors(controlSurface, Color.WHITE)
+    val secondary = readableOnPanels(ColorUtils.blendARGB(primary, panel, .18f))
+    val focus = if (highContrast) primary else readableOnPanels(accent)
+
+    private fun contrast(foreground: Int, background: Int) = ColorUtils.calculateContrast(foreground, background)
+
+    private fun readableOnPanels(color: Int) = adjustForContrast(color, primary) { candidate ->
+        minOf(contrast(candidate, panel), contrast(candidate, darkestOverlay), contrast(candidate, lightestOverlay))
+    }
+
+    private fun adjustForContrast(color: Int, toward: Int, ratio: (Int) -> Double): Int {
+        if (ratio(color) >= 4.5) return color
+        var low = 0
+        var high = 256
+        while (high - low > 1) {
+            val middle = (low + high) / 2
+            val blended = ColorUtils.blendARGB(color, toward, middle / 256f)
+            if (ratio(blended) >= 4.5) high = middle else low = middle
+        }
+        return ColorUtils.blendARGB(color, toward, high / 256f)
+    }
+
+    private fun readableText(background: Int): Int =
+        if (ColorUtils.calculateContrast(Color.BLACK, background) >=
+            ColorUtils.calculateContrast(Color.WHITE, background)) Color.BLACK else Color.WHITE
+
+    fun activated() = ColorStateList(
+        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_activated), intArrayOf()),
+        intArrayOf(secondary, focus, primary),
+    )
+
+    fun checked() = ColorStateList(
+        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+        intArrayOf(onAccent, primary),
+    )
+
+    fun switchColors() = ColorStateList(
+        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_checked), intArrayOf()),
+        intArrayOf(0xff9aa3ac.toInt(), focus, secondary),
+    )
+
+    fun styleSwitch(view: SwitchCompat) {
+        view.thumbTintList = switchColors()
+        view.trackTintList = ColorStateList(
+            arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
+            intArrayOf(ColorUtils.blendARGB(panel, focus, .48f), 0xff53616b.toInt()),
+        )
+    }
+
+    fun surface(context: Context, radius: Int = 16) =
+        shape(context, panel, radius, if (highContrast) secondary else 0xff42515c.toInt(), 1)
+
+    fun sheet(context: Context, radius: Int = 20) =
+        shape(context, overlayColor, radius, ColorUtils.blendARGB(panel, focus, .42f), 1)
+
+    fun readableSheet(context: Context, radius: Int = 20) =
+        if (needsBackdrop) surface(context, radius) else sheet(context, radius)
+
+    fun readabilityBackdrop(context: Context) =
+        if (needsBackdrop) shape(context, panel, 8) else null
+
+    fun cornerPanel(context: Context) = sheet(context, 16).apply {
+        val curve = context.dp(42).toFloat()
+        val edge = context.dp(16).toFloat()
+        cornerRadii = floatArrayOf(curve, curve, edge, edge, edge, edge, edge, edge)
+    }
+
+    fun section(context: Context) =
+        shape(context, if (needsBackdrop) panel else ColorUtils.setAlphaComponent(overlayColor, 42), 14, ColorUtils.blendARGB(panel, focus, .28f), 1)
+
+    fun outline(context: Context) = shape(context, Color.TRANSPARENT, 8, focus, if (highContrast) 3 else 2)
+
+    fun control(context: Context, checkable: Boolean = false, filled: Boolean = false) = StateListDrawable().apply {
+        if (checkable) {
+            addState(intArrayOf(android.R.attr.state_focused, android.R.attr.state_checked),
+                shape(context, accent, 8, onAccent, 3))
+        }
+        addState(intArrayOf(android.R.attr.state_focused), shape(context, panel, 8, focus, if (highContrast) 3 else 2))
+        if (checkable) addState(intArrayOf(android.R.attr.state_checked), shape(context, accent, 8))
+        addState(intArrayOf(android.R.attr.state_pressed),
+            shape(context, ColorUtils.blendARGB(panel, focus, .22f), 8))
+        addState(intArrayOf(android.R.attr.state_activated), shape(context, panel, 8, focus, 1))
+        addState(intArrayOf(), shape(context, if (filled || needsBackdrop) controlSurface else Color.TRANSPARENT, 8))
+    }
+
+    private fun primaryButton(context: Context) = StateListDrawable().apply {
+        val shaded = ColorUtils.blendARGB(accent, onAccent, .20f)
+        val pressed = shaded.takeIf { ColorUtils.calculateContrast(onAccent, it) >= 4.5 }
+            ?: ColorUtils.blendARGB(accent, readableText(onAccent), .24f)
+        addState(intArrayOf(android.R.attr.state_pressed), shape(context, pressed, 8, onAccent, 2))
+        addState(intArrayOf(android.R.attr.state_hovered), shape(context, pressed, 8, onAccent, 2))
+        addState(intArrayOf(android.R.attr.state_focused), shape(context, accent, 8, onAccent, 3))
+        addState(intArrayOf(), shape(context, accent, 8))
+    }
+
+    fun stylePrimary(view: TextView) {
+        view.background = primaryButton(view.context)
+        view.setTextColor(onAccent)
+    }
+
+    private fun shape(context: Context, fill: Int, radius: Int, stroke: Int = 0, width: Int = 0) =
+        GradientDrawable().apply {
+            cornerRadius = context.dp(radius).toFloat()
+            setColor(fill)
+            if (width > 0) setStroke(context.dp(width), stroke)
+        }
+
+    companion object {
+        const val CUSTOM = 4
+        const val DEFAULT_TRANSPARENCY = 16
+        const val MAX_TRANSPARENCY = 80
+        const val LAST_PALETTE = 10
+        // Display order can change independently of the IDs stored in preferences.
+        val paletteOrder = listOf(0, 1, 2, 3, 5, 7, 6, 8, 9, 10, CUSTOM)
+        private val panels = intArrayOf(0xff1b222b.toInt(), 0xff172332.toInt(), 0xff28221e.toInt(),
+            0xff271d30.toInt(), 0xff1b222b.toInt(), 0xff1c132d.toInt(), 0xff23182b.toInt(),
+            // Sirius keeps the render's golden-yellow and scarf-blue hues in both variants.
+            0xffeae4f6.toInt(), 0xffd5cbdc.toInt(), 0xff514019.toInt(), 0xffffe890.toInt())
+        val accents = intArrayOf(0xff80e0c1.toInt(), 0xff8ac8ff.toInt(), 0xffffce82.toInt(), 0xffd9b4ff.toInt(),
+            0xff80e0c1.toInt(), 0xffb991ff.toInt(), 0xffff86b5.toInt(), 0xff5a25a7.toInt(), 0xff663779.toInt(),
+            0xff9cd5ff.toInt(), 0xff286391.toInt())
+    }
+}
+
+internal class AppearancePreferences(context: Context) {
+    private val prefs = context.getSharedPreferences("milkdrop_appearance", Context.MODE_PRIVATE)
+    fun read() = Appearance(
+        prefs.getInt("palette", 0).coerceIn(0, Appearance.LAST_PALETTE),
+        prefs.getInt("accent", Appearance.accents[0]) or 0xff000000.toInt(),
+        prefs.getBoolean("high_contrast", false),
+        prefs.getInt("background", 0xff1b222b.toInt()) or 0xff000000.toInt(),
+        prefs.getInt("transparency", Appearance.DEFAULT_TRANSPARENCY).coerceIn(0, Appearance.MAX_TRANSPARENCY),
+    )
+    fun save(value: Appearance) {
+        prefs.edit().putInt("palette", value.palette).putInt("accent", value.customAccent)
+            .putInt("background", value.customPanel).putInt("transparency", value.customTransparency)
+            .putBoolean("high_contrast", value.highContrast).apply()
+    }
+}
+
+internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
+
+internal fun showAppearancePicker(context: Context, saved: Appearance, onSave: (Appearance) -> Unit) {
+    val card = MilkDropCard(context, saved.copy(customTransparency = 0), context.getText(R.string.appearance_title))
+    val paletteNames = context.resources.getStringArray(R.array.appearance_palettes)
+    var style = saved.copy(customTransparency = 0)
+    val paletteLabel = TextView(context).apply {
+        setText(R.string.appearance_palette)
+        ViewCompat.setAccessibilityHeading(this, true)
+    }
+    card.content.addView(paletteLabel)
+    val palette = AppCompatSpinner(context, Spinner.MODE_DROPDOWN).apply {
+        minimumHeight = context.dp(48)
+        contentDescription = context.getString(R.string.appearance_palette)
+        adapter = object : ArrayAdapter<String>(context, android.R.layout.simple_spinner_item, paletteNames) {
+            override fun getView(position: Int, view: View?, parent: ViewGroup): View =
+                stylePaletteRow(super.getView(position, view, parent) as TextView, position)
+
+            override fun getDropDownView(position: Int, view: View?, parent: ViewGroup): View =
+                stylePaletteRow(super.getDropDownView(position, view, parent) as TextView, position)
+
+            private fun stylePaletteRow(label: TextView, position: Int): TextView = label.apply {
+                val theme = saved.copy(palette = Appearance.paletteOrder[position])
+                val swatch = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(theme.accent)
+                    setStroke(context.dp(1), style.secondary)
+                    setBounds(0, 0, context.dp(16), context.dp(16))
+                }
+                setCompoundDrawablesRelative(swatch, null, null, null)
+                compoundDrawablePadding = context.dp(10)
+                setTextColor(style.primary)
+                setPaddingRelative(context.dp(12), 0, context.dp(12), 0)
+                minHeight = context.dp(48)
+                gravity = Gravity.CENTER_VERTICAL
+            }
+        }
+        setSelection(Appearance.paletteOrder.indexOf(saved.palette))
+    }
+    card.content.addView(palette)
+    val contrast = SwitchCompat(context).apply {
+        setText(R.string.appearance_high_contrast)
+        minimumHeight = context.dp(48)
+        isChecked = saved.highContrast
+    }
+    card.content.addView(contrast)
+
+    val previewLabel = TextView(context).apply { setText(R.string.appearance_preview) }
+    val preview = View(context).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }
+    val custom = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+    card.content.addView(custom)
+    val accentPicker = ColorPicker(context, R.string.appearance_accent, saved.customAccent)
+    val backgroundPicker = ColorPicker(context, R.string.appearance_background, saved.customPanel)
+    custom.addView(accentPicker)
+    custom.addView(backgroundPicker)
+    val transparencyLabel = TextView(context)
+    val transparency = SeekBar(context).apply {
+        max = Appearance.MAX_TRANSPARENCY
+        progress = saved.customTransparency
+        minimumHeight = context.dp(48)
+    }
+    custom.addView(transparencyLabel)
+    custom.addView(transparency)
+    custom.addView(previewLabel)
+    custom.addView(LinearLayout(context).apply {
+        setPadding(context.dp(8), context.dp(6), context.dp(8), context.dp(6))
+        background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(0xff393939.toInt(), 0xffc7c7c7.toInt())).apply {
+            cornerRadius = context.dp(12).toFloat()
+        }
+        addView(preview, LinearLayout.LayoutParams(-1, context.dp(36)))
+    })
+
+    fun selectedPalette() = Appearance.paletteOrder[palette.selectedItemPosition.coerceAtLeast(0)]
+    fun selection() = Appearance(selectedPalette(), accentPicker.color, contrast.isChecked,
+        backgroundPicker.color, transparency.progress)
+    val apply = card.action(context.getText(R.string.appearance_apply), primary = true) {
+        onSave(selection())
+        card.dismiss()
+    }
+    val reset = card.action(context.getText(R.string.appearance_restore), primary = false)
+    val cancel = card.action(context.getText(android.R.string.cancel), primary = false) { card.dismiss() }
+
+    fun refresh() {
+        val selected = selection()
+        style = selected.copy(customTransparency = 0)
+        card.updateStyle(style)
+        val isCustom = style.palette == Appearance.CUSTOM
+        custom.visibility = if (isCustom) View.VISIBLE else View.GONE
+        apply.isEnabled = !isCustom || (accentPicker.valid && backgroundPicker.valid)
+        apply.alpha = if (apply.isEnabled) 1f else .55f
+        style.stylePrimary(apply)
+        listOf(cancel, reset).forEach {
+            it.setTextColor(style.focus)
+            it.background = style.control(context)
+        }
+        paletteLabel.setTextColor(style.secondary)
+        palette.setPopupBackgroundDrawable(style.surface(context))
+        palette.backgroundTintList = ColorStateList.valueOf(style.focus)
+        (palette.selectedView as? TextView)?.setTextColor(style.primary)
+        previewLabel.setTextColor(style.primary)
+        preview.background = selected.sheet(context, 10)
+        contrast.setTextColor(style.primary)
+        style.styleSwitch(contrast)
+        accentPicker.applyAppearance(style)
+        backgroundPicker.applyAppearance(style)
+        transparencyLabel.text = context.getString(R.string.appearance_transparency, transparency.progress)
+        transparencyLabel.setTextColor(style.primary)
+        transparency.contentDescription = transparencyLabel.text
+        transparency.isEnabled = !style.highContrast
+        transparency.progressTintList = ColorStateList.valueOf(style.focus)
+        transparency.thumbTintList = style.switchColors()
+    }
+    palette.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+        override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = refresh()
+        override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+    }
+    transparency.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+        override fun onStartTrackingTouch(bar: SeekBar?) = Unit
+        override fun onStopTrackingTouch(bar: SeekBar?) = Unit
+        override fun onProgressChanged(bar: SeekBar?, progress: Int, fromUser: Boolean) = refresh()
+    })
+    accentPicker.onChange = ::refresh
+    backgroundPicker.onChange = ::refresh
+    contrast.setOnCheckedChangeListener { _, _ -> refresh() }
+    // Reset may keep the palette, transparency and contrast at their original values.
+    reset.setOnClickListener {
+        val defaults = Appearance()
+        palette.setSelection(0)
+        accentPicker.setColor(defaults.customAccent)
+        backgroundPicker.setColor(defaults.customPanel)
+        transparency.progress = defaults.customTransparency
+        contrast.isChecked = false
+        refresh()
+    }
+    refresh()
+    card.show()
+}

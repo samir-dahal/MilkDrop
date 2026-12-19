@@ -21,7 +21,7 @@
     <string name="engine_capture_inactive">Audio capture: No active capture</string>
     <string name="engine_fps_value">%1$.1f FPS</string>
     <string name="engine_fps_measuring">Measuring FPS…</string>
-    <string name="engine_live_info">%1$s ◉ projectM %2$s ◉ projectM-eval %3$s with MilkDrop patches</string>
+    <string name="engine_version_info">projectM %1$s ◉ projectM-eval %2$s with MilkDrop patches</string>
     <string name="engine_patch_info">MilkDrop runs presets using projectM, with patches to bring their appearance and audio response closer to MilkDrop and BeatDrop. These improve waveforms, beat detection, FFT shader functions, textures, preset variables and pixel alignment. The engine also includes shape drawing optimizations, extended shader functions, date and time variables, and mouse and touch input.</string>
     <string name="engine_upstream_info">Bundled upstream version: %1$s ◉ Commit:\n%2$s</string>
     <string name="engine_snapshot_description">FPS is the measured rendering rate, not the selected frame-rate limit or the playback rate on a casting receiver. The version and commit identify the upstream projectM source bundled with this app; MilkDrop’s patches are applied on top. Engine updates come with app updates.</string>
@@ -55,7 +55,8 @@
     <string name="btn_previous">Prev</string>
     <string name="btn_next">Next</string>
     <string name="btn_shuffle">Shuffle</string>
-    <string name="btn_playlist">List</string>
+    <string name="btn_playlist">Library</string>
+    <string name="preset_none_selected">No preset selected</string>
     <string name="btn_settings">Settings</string>
     <string name="btn_favourite">Favourite</string>
     <string name="btn_hide">Hide</string>
@@ -117,7 +118,7 @@
         <item>Draw waveforms</item>
         <item>Zoom &amp; Rotate</item>
     </string-array>
-    <string name="welcome_title">Start with MilkDrop</string>
+    <string name="welcome_title">Welcome to MilkDrop app!</string>
     <string name="welcome_touch">Tap the visual to show the controls. Swipe left or right to change presets. Drag to draw audio-reactive waveforms, or choose Zoom &amp; Rotate in Settings to use two fingers.</string>
     <string name="welcome_remote">Press OK on your remote to show the controls. Use the directional buttons to navigate, then press OK to select an action.</string>
     <string name="welcome_open">Continue</string>

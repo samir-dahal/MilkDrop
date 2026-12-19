@@ -1,13 +1,12 @@
 <resources>
     <color name="ic_launcher_background">#000000</color>
 
-    <!-- Overlays: flat translucent black, no blur or shadow (a visible overlay already costs fps). -->
-    <color name="overlay_bar">#B3000000</color>
-    <color name="overlay_sheet">#B3000000</color>
-    <color name="overlay_content">#F2FFFFFF</color>
-    <color name="overlay_content_secondary">#B3FFFFFF</color>
-    <color name="overlay_content_off">#66FFFFFF</color>
-    <color name="overlay_divider">#33FFFFFF</color>
-    <color name="segment_selected_background">#F2FFFFFF</color>
-    <color name="segment_selected_content">#FF000000</color>
+    <color name="overlay_bar">#1B222B</color>
+    <color name="overlay_sheet">#1B222B</color>
+    <color name="overlay_content">#F3F6F7</color>
+    <color name="overlay_content_secondary">#B7C2C9</color>
+    <color name="overlay_content_off">#9AA3AC</color>
+    <color name="overlay_divider">#42515C</color>
+    <color name="segment_selected_background">#80E0C1</color>
+    <color name="segment_selected_content">#102019</color>
 </resources>

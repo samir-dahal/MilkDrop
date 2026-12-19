@@ -79,7 +79,6 @@ internal class AmbientVisualization(
         qualityIndex = settings.qualityIndex
         chosenFps = FrameRates.options[settings.fpsIndex]
         updateDisplay()
-        renderer.showAmbientFps = settings.showFps
         if (touchMode != settings.touchMode) touch.endGesture()
         touchMode = settings.touchMode
         renderer.screenDependentRendering = settings.screenDependentRendering

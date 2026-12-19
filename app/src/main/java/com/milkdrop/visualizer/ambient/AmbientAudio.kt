@@ -27,6 +27,7 @@ internal object AmbientAudio {
     fun removeVisibilityListener(listener: () -> Unit) { visibilityListeners.remove(listener) }
 
     fun attach(context: Context, renderer: MilkDropRenderer) {
+        PlaybackAudioAccess.setHostActive(renderer, true)
         app = context.applicationContext
         val first = !visible
         if (first) PlaybackAudioAccess.addListener(projectionChanged)
@@ -43,6 +44,7 @@ internal object AmbientAudio {
             manager = null
             app = null
         }
+        PlaybackAudioAccess.setHostActive(renderer, false)
     }
 
     fun setMainForeground(host: Any, visible: Boolean) {

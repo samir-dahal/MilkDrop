@@ -4,13 +4,42 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ## [Unreleased] - v3.0.0 work in progress
 
+### Interface
+
+- Add a first-run welcome card with gestures, pack download links, and folder setup for
+  presets, textures, and optional BeatDrop `.bdtrans` transitions. Show a tap hint after
+  permissions and make the guide available under **Settings → Controls help**.
+- Show a display-only preset title and an animated lock at the top. Briefly show the
+  title during enabled preset transitions. Open the library with **Library** or a swipe
+  up, and restore its search, filters, scroll position, and remote focus on return.
+- Slide Settings and the library in and out over the visualizer. Align the Settings
+  insets and put live FPS on its own line in Engine information.
+- Keep the full-size portrait playback controls. In landscape, put compact playback
+  controls at the lower left and six labeled preset actions in two bottom-right arcs.
+  Extend the circle to the bottom edge while keeping its buttons clear of the navigation
+  area, FPS, and Cast. Use two rows when space or large text makes the arcs unsuitable.
+- Keep the visible Cast label and open a compact, themed device picker from the
+  visualizer. Place the themed FPS badge just to its left and animate the row with
+  the preset title and Cast visibility.
+- Name the built-in palettes Mint, Sky, Amber, and Lilac. Add dark and light BeatDrop,
+  Yandere (Una), and Sirius palettes. Both Sirius variants use yellow-toned panels
+  and blue accents. Apply palette-aware text colors to Settings dropdowns,
+  including the frame-rate menu. Put **Custom colors** last with accent and panel
+  color pickers, hex input, and up to 80% panel transparency. Keep the dialog opaque
+  and show the selected transparency in a separate sample. Provide contrast backing
+  for controls and an opaque High contrast mode.
+
+### Playback, wallpaper, and compatibility
+
 - Add a sideload build that omits Notification Access and keeps playback buttons,
-  Android 5.0 support, and 32-bit and 64-bit ARM and x86 builds.
-- Add a first-run welcome dialog, playback controls, and an optional FPS counter
-  with spacing below Cast. Add optional track info and album artwork in the full build.
+  Android 5.0 support, and 32-bit and 64-bit ARM and x86 builds. Add optional track
+  info and album artwork in the full build.
 - Add Live Wallpaper and an interactive Daydream screensaver, including a shared
-  single-preset picker and shared audio, graphics, and FPS settings. System Settings
-  entry points open at the top on a black background.
+  single-preset picker and shared audio, graphics, and frame-rate limits. Hide the
+  FPS counter on both ambient surfaces and its toggle and readout in their Settings.
+  System Settings entry points open at the top on a black background.
+- Stop playback projection on exit and when the last visible wallpaper or screensaver
+  closes. Resume wallpaper rendering when Android restores its visible surface.
 - Keep a stable color for each drawing finger. Apply uncapped pinch and twist to
   the preset’s zoom and rotation and restore its normal motion when a finger lifts.
 - Restore the main visualizer’s capture lifecycle and microphone fallback.

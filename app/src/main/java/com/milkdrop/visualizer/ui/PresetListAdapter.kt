@@ -20,8 +20,9 @@ import java.io.File
  */
 data class PresetEntry(val path: String, val playlistIndex: Int?)
 
-class PresetListAdapter(
+internal class PresetListAdapter(
     private val ratings: () -> PresetRatings,
+    private var appearance: Appearance,
     private val onHeaderFocus: (Boolean) -> Unit,
     private val onPresetClick: (PresetEntry) -> Unit,
     private val onFavouriteToggled: (PresetEntry) -> Unit,
@@ -32,6 +33,12 @@ class PresetListAdapter(
     private var currentPath: String? = null
 
     private var lastFocusedPath: String? = null
+
+    fun updateAppearance(value: Appearance) {
+        if (value == appearance) return
+        appearance = value
+        notifyItemRangeChanged(0, itemCount, RATINGS_PAYLOAD)
+    }
 
     fun submit(newEntries: List<PresetEntry>, highlightPath: String?) {
         if (entries == newEntries) { updateCurrent(highlightPath); return }
@@ -135,10 +142,18 @@ class PresetListAdapter(
         val hidden = currentRatings.isHidden(entry.path)
         val favourite = currentRatings.isFavourite(entry.path)
         val context = holder.itemView.context
-        holder.text.alpha = if (hidden) HIDDEN_ALPHA else 1f
-        holder.itemView.isActivated = entry.path == currentPath
+        val current = entry.path == currentPath
+        holder.itemView.background = appearance.control(context)
+        holder.itemView.isActivated = current
+        holder.name.setTextColor(if (current) appearance.focus else if (hidden) appearance.secondary else appearance.primary)
+        holder.folder.setTextColor(appearance.secondary)
+        ViewCompat.setStateDescription(holder.itemView, if (current) context.getText(R.string.preset_current_state) else null)
         holder.favourite.isActivated = favourite
         holder.hide.isActivated = hidden
+        listOf(holder.favourite, holder.hide).forEach {
+            it.imageTintList = appearance.activated()
+            it.background = appearance.control(context)
+        }
         ViewCompat.setStateDescription(holder.favourite, context.getString(if (favourite) R.string.state_on else R.string.state_off))
         ViewCompat.setStateDescription(holder.hide, context.getString(if (hidden) R.string.state_on else R.string.state_off))
     }
@@ -170,7 +185,6 @@ class PresetListAdapter(
     override fun getItemCount(): Int = entries.size
 
     class ViewHolder(view: View) : RecyclerView.ViewHolder(view) {
-        val text: View = view.findViewById(R.id.presetText)
         val name: TextView = view.findViewById(R.id.presetName)
         val folder: TextView = view.findViewById(R.id.presetFolder)
         val favourite: ImageButton = view.findViewById(R.id.btnPresetFavourite)
@@ -178,7 +192,6 @@ class PresetListAdapter(
     }
 
     private companion object {
-        const val HIDDEN_ALPHA = 0.4f
         val CURRENT_PRESET_PAYLOAD = Any()
         val RATINGS_PAYLOAD = Any()
     }
