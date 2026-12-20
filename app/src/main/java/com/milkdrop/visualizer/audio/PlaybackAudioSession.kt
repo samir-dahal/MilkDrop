@@ -5,7 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.media.projection.MediaProjection
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import androidx.core.content.ContextCompat
 
 /** Owns the system-granted capture session while either visualizer host can use it. */
@@ -17,10 +19,34 @@ internal object PlaybackAudioAccess {
     private val listeners = mutableSetOf<() -> Unit>()
     private val endedListeners = mutableSetOf<() -> Unit>()
     private val hosts = mutableSetOf<Any>()
-
-    fun setHostActive(host: Any, active: Boolean) {
-        if (active) hosts.add(host) else hosts.remove(host)
+    private val main = Handler(Looper.getMainLooper())
+    private var awaitingAmbientHost = false
+    private val finishHandoff = Runnable {
+        awaitingAmbientHost = false
         if (hosts.isEmpty()) close()
+    }
+
+    /** Give the system picker time to create its first wallpaper or dream surface. */
+    fun prepareAmbientHandoff() {
+        if (session == null) return
+        awaitingAmbientHost = true
+        main.removeCallbacks(finishHandoff)
+        main.postDelayed(finishHandoff, PREVIEW_HANDOFF_MS)
+    }
+
+    fun setHostActive(host: Any, active: Boolean, ambient: Boolean = false) {
+        if (active) {
+            hosts.add(host)
+            if (ambient || !awaitingAmbientHost) cancelHandoff()
+        } else if (hosts.remove(host) && hosts.isEmpty() && !awaitingAmbientHost) {
+            // The preview may detach just before the applied wallpaper attaches.
+            if (ambient) main.postDelayed(finishHandoff, SURFACE_HANDOFF_MS) else close()
+        }
+    }
+
+    private fun cancelHandoff() {
+        awaitingAmbientHost = false
+        main.removeCallbacks(finishHandoff)
     }
 
     fun addListener(listener: () -> Unit) { listeners.add(listener) }
@@ -40,6 +66,7 @@ internal object PlaybackAudioAccess {
             }
         }, ended = {
             if (session === next) {
+                cancelHandoff()
                 session = null
                 projection = null
                 endedListeners.toList().forEach { it() }
@@ -49,6 +76,7 @@ internal object PlaybackAudioAccess {
     }
 
     fun close() {
+        cancelHandoff()
         val current = session ?: return
         session = null
         projection = null
@@ -57,6 +85,9 @@ internal object PlaybackAudioAccess {
     }
 
     private fun notifyChanged() = listeners.toList().forEach { it() }
+
+    private const val PREVIEW_HANDOFF_MS = 4_000L
+    private const val SURFACE_HANDOFF_MS = 400L
 }
 
 private class PlaybackAudioSession(private val context: Context) {

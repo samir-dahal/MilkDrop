@@ -19,6 +19,8 @@ textures loaded from external storage. Not intended for Play Store distribution.
 
 ## v3 work in progress
 
+**Wavluent** is the name of the redesigned interface in MilkDrop v3.
+
 The v3.0.0 sideload build is in development. It supports Android 5.0 and newer, includes
 playback buttons, and omits Notification Access. See the [v3 sideload build instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress)
 and the [Unreleased changelog](CHANGELOG.md#unreleased---v300-work-in-progress).
@@ -296,13 +298,15 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
     Internal monitoring continues while the microphone is active, and unavailable capture
     sources are retried. Blocked playback also triggers the microphone fallback.
   - *Microphone* — the microphone; works with any player and picks up the room.
-  - *Internal* — what the phone plays through Android's `Visualizer` API, without a prompt.
-    Apps that block capture come through silent.
-- **Stereo Internal audio** — optional Android 10+ playback capture, off by default.
-  Requires Android's capture-consent dialog. Canceling or dismissing consent turns this
-  setting off and retains mono Internal capture. Android 5–9 keep mono Internal and
-  disables the stereo switch. Microphone capture requests stereo independently and
-  falls back to mono when unsupported. See [capture details](Docs/SHADER_INPUTS.md).
+  - *Internal* — Android's legacy mono Visualizer snapshots, available on Android 5+
+    without a screen-sharing prompt. The waveform uses normalized levels so it stays visible at low
+    playback volume. At zero volume, it can only visualize samples the device still exposes. It receives
+    silence when playback stops or capture stalls. Choose Internal with Stereo Internal audio off
+    if you want the waveform to stay quiet during pauses. Auto can switch to the microphone.
+- **Stereo Internal audio** — optional playback capture for Internal and Auto on Android
+  10+. It asks for consent and requests separate left and right channels. MilkDrop pauses
+  its reader when you switch apps and resumes it on return if the grant is still valid.
+  Exit MilkDrop to release the grant. Microphone stereo is independent. See [capture details](Docs/SHADER_INPUTS.md).
 - **Audio sensitivity** — 0–25× input gain for the visuals; default 1.0×, with a Reset
   button beside the slider.
 - **FFT Shader Scaling** — 0–2; default 0.45.
@@ -316,6 +320,8 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
   and frame-rate limit. The FPS counter is available in the main visualizer. Wallpaper and
   screensaver views and their Settings omit it. Audio capture depends on the Android version
   and permissions. Opening Settings from either system picker starts at the top on a black background.
+  An active playback capture grant can carry over into a visible wallpaper preview or
+  screensaver. Audio availability still depends on the system allowing the selected source.
   Touch the screensaver to interact and use Back or Exit screensaver to leave it.
   The wallpaper pauses while Android hides it and resumes when its surface is visible again.
   MilkDrop releases its playback-capture session when the app exits or the last active visualizer closes.

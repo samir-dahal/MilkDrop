@@ -235,6 +235,9 @@ class MilkDropRenderer(
 
     /** Guards [handle] against being destroyed while the audio thread is mid-[feedPcm]. */
     private val pcmLock = Any()
+    // projectM's regular waveform analysis window is 576 samples. Discard history
+    // left by older, overlapping snapshots when an effect returns a shorter block.
+    private val shortSnapshot = ShortArray(576)
 
     data class GraphicsInfo(val gpu: String, val version: String)
 
@@ -334,6 +337,7 @@ class MilkDropRenderer(
         }
         val presentationTime = System.nanoTime()
         pendingTrackChange.getAndSet(null)?.let { presentation.setTrack(it.bitmap, presentationTime) }
+        clearExpiredAudioSnapshot()
         presentation.render(handle, viewportWidth, viewportHeight, target, presentationTime)
         visualOutput?.draw(viewportWidth, viewportHeight)
         reportPresetChange()
@@ -495,9 +499,32 @@ class MilkDropRenderer(
                     captureFormat = CaptureFormat(sampleRateHz, channels, if (snapshot) 8 else 16,
                         SystemClock.elapsedRealtime())
                 }
-                ProjectMBridge.nativeFeedPcmInt16(currentHandle, samples, frameCount, channels,
-                    sampleRateHz, snapshot, audioSensitivity)
+                if (snapshot && channels == 1 && frameCount in 1 until shortSnapshot.size &&
+                    frameCount <= samples.size) {
+                    val padding = shortSnapshot.size - frameCount
+                    shortSnapshot.fill(0, 0, padding)
+                    samples.copyInto(shortSnapshot, destinationOffset = padding, endIndex = frameCount)
+                    ProjectMBridge.nativeFeedPcmInt16(currentHandle, shortSnapshot, shortSnapshot.size, channels,
+                        sampleRateHz, true, audioSensitivity)
+                } else {
+                    ProjectMBridge.nativeFeedPcmInt16(currentHandle, samples, frameCount, channels,
+                        sampleRateHz, snapshot, audioSensitivity)
+                }
             }
+        }
+    }
+
+    /** Clear the last legacy window if capture stopped delivering snapshots. */
+    private fun clearExpiredAudioSnapshot() {
+        val format = captureFormat ?: return
+        if (format.bitsPerSample != 8 || SystemClock.elapsedRealtime() - format.receivedAtMs < SNAPSHOT_TIMEOUT_MS) return
+        synchronized(pcmLock) {
+            val currentHandle = handle
+            if (captureFormat !== format || currentHandle == 0L) return
+            shortSnapshot.fill(0)
+            ProjectMBridge.nativeFeedPcmInt16(currentHandle, shortSnapshot, shortSnapshot.size, 1,
+                format.sampleRateHz, true, audioSensitivity)
+            captureFormat = null
         }
     }
 
@@ -522,5 +549,6 @@ class MilkDropRenderer(
     private companion object {
         const val TAG = "MilkDropRenderer"
         const val BEAT_CUT_MIN_SECONDS = 5.0
+        const val SNAPSHOT_TIMEOUT_MS = 250L
     }
 }

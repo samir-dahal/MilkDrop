@@ -17,7 +17,7 @@ internal class AutomaticAudioSource(
     constructor(context: Context, sink: PcmSink, onSourceChanged: () -> Unit) : this(
         sink, onSourceChanged,
         { MicAudioSource(context.applicationContext, it) },
-        { InternalAudioSource(it) },
+        { InternalAudioSource(context.applicationContext, it) },
     )
 
     private val running = AtomicBoolean(false)

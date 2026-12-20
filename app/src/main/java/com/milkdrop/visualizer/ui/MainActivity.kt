@@ -239,6 +239,7 @@ open class MainActivity : AppCompatActivity() {
     private var audioConfigured = false
     private var resumeAudioCapture = false
     private var capturedInput: AudioInput? = null
+    private var openingAmbientPicker = false
     private var capturedProjection: android.media.projection.MediaProjection? = null
     private val playbackAccessChanged = {
         if (PlaybackAudioAccess.projection != null) refreshAudioCapture()
@@ -250,7 +251,10 @@ open class MainActivity : AppCompatActivity() {
         }
     }
     private val ambientAudioStarted = {
-        if (!foreground && audioConfigured) pauseAudioCapture()
+        if (!foreground) {
+            if (audioConfigured) pauseAudioCapture()
+            PlaybackAudioAccess.setHostActive(this, false)
+        }
     }
     private val playbackConsentLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -261,11 +265,11 @@ open class MainActivity : AppCompatActivity() {
             }
             if (isDestroyed || receivingLive || settings.audioInput == AudioInput.MIC) return@registerForActivityResult
             val grant = result.data
-            if (settings.stereoInternalAudio && result.resultCode == RESULT_OK && grant != null && Build.VERSION.SDK_INT >= 29) {
+            if (usesPlaybackCapture() && result.resultCode == RESULT_OK && grant != null && Build.VERSION.SDK_INT >= 29) {
                 PlaybackAudioAccess.open(this, result.resultCode, grant)
             } else {
-                // Consent is optional; retain the Android 9-compatible mono path.
-                startPersistedAudioSource()
+                // Consent is optional; resume with the legacy source without prompting again.
+                refreshAudioCapture()
             }
         }
 
@@ -1127,7 +1131,11 @@ open class MainActivity : AppCompatActivity() {
 
     override fun onStop() {
         if (::audioCaptureManager.isInitialized && !launchedFromAmbientPicker) pauseAudioCapture()
-        PlaybackAudioAccess.setHostActive(this, false)
+        // A normal app switch pauses the PCM reader. Keep the approved stereo session
+        // with this task so returning can restart the reader without another prompt.
+        if (isFinishing || launchedFromAmbientPicker || openingAmbientPicker || AmbientAudio.visible) {
+            PlaybackAudioAccess.setHostActive(this, false)
+        }
         if (isFinishing && !launchedFromAmbientPicker) PlaybackAudioAccess.close()
         super.onStop()
     }
@@ -1135,6 +1143,8 @@ open class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         if (graphicsBlocked) return
+        openingAmbientPicker = false
+        PlaybackAudioAccess.setHostActive(this, true)
         foreground = true
         val savedAppearance = appearancePreferences.read()
         if (savedAppearance != appearance) applyAppearance(savedAppearance)
@@ -1536,7 +1546,6 @@ open class MainActivity : AppCompatActivity() {
             if (updatingControls) return@setOnCheckedChangeListener
             settings.stereoInternalAudio = checked
             playbackConsentRequested = false
-            if (!checked) PlaybackAudioAccess.close()
             if (checked && settings.audioInput == AudioInput.MIC) startAudioInput(AudioInput.INTERNAL)
             else startPersistedAudioSource()
         }
@@ -1625,14 +1634,20 @@ open class MainActivity : AppCompatActivity() {
         binding.btnSetWallpaper.setOnClickListener {
             val preview = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
                 WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT, ComponentName(this, MilkDropWallpaperService::class.java))
-            if (!tryOpenSystemSettings(preview) &&
-                !tryOpenSystemSettings(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
+            if (tryOpenSystemSettings(preview) ||
+                tryOpenSystemSettings(Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER))
             ) {
+                openingAmbientPicker = true
+                PlaybackAudioAccess.prepareAmbientHandoff()
+            } else {
                 Toast.makeText(this, R.string.setting_wallpaper_unavailable, Toast.LENGTH_SHORT).show()
             }
         }
         binding.btnScreensaverSettings.setOnClickListener {
-            if (!tryOpenSystemSettings(Intent("android.settings.DREAM_SETTINGS"))) {
+            if (tryOpenSystemSettings(Intent("android.settings.DREAM_SETTINGS"))) {
+                openingAmbientPicker = true
+                PlaybackAudioAccess.prepareAmbientHandoff()
+            } else {
                 Toast.makeText(this, R.string.setting_screensaver_unavailable, Toast.LENGTH_SHORT).show()
             }
         }
@@ -2298,9 +2313,9 @@ open class MainActivity : AppCompatActivity() {
             binding.audioSourceDescription.setText(R.string.audio_source_permission_required)
             return
         }
-        if (input == AudioInput.MIC) {
+        if (!usesPlaybackCapture(input)) {
             PlaybackAudioAccess.close()
-        } else if (settings.stereoInternalAudio && Build.VERSION.SDK_INT >= 29 &&
+        } else if (Build.VERSION.SDK_INT >= 29 &&
             PlaybackAudioAccess.projection == null && !PlaybackAudioAccess.connecting && !playbackConsentRequested) {
             playbackConsentRequested = true
             playbackConsentPending = true
@@ -2322,9 +2337,10 @@ open class MainActivity : AppCompatActivity() {
         resumeAudioCapture = audioConfigured
     }
 
-    private fun selectedPlaybackProjection() = PlaybackAudioAccess.projection.takeIf {
-        settings.stereoInternalAudio && settings.audioInput != AudioInput.MIC
-    }
+    private fun usesPlaybackCapture(input: AudioInput = settings.audioInput): Boolean =
+        input != AudioInput.MIC && settings.stereoInternalAudio
+
+    private fun selectedPlaybackProjection() = PlaybackAudioAccess.projection.takeIf { usesPlaybackCapture() }
 
     private fun refreshAudioCapture() {
         if (!audioConfigured || playbackConsentPending || PlaybackAudioAccess.connecting ||
@@ -2378,7 +2394,7 @@ open class MainActivity : AppCompatActivity() {
     /** Revoked or declined capture access also turns off the persisted stereo option. */
     private fun disableStereoInternalAudio() {
         settings.stereoInternalAudio = false
-        playbackConsentRequested = false
+        playbackConsentRequested = true
         if (::binding.isInitialized) {
             val wasUpdating = updatingControls
             updatingControls = true

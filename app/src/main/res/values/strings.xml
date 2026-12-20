@@ -177,9 +177,9 @@
     <string name="audio_source_automatic_mic">Auto is using the microphone while Internal audio is silent or unavailable.</string>
     <string name="audio_source_automatic_unavailable">Auto is waiting for audio input. Check microphone access or start playback.</string>
     <string name="audio_source_mic_description">Listens through your microphone, picking up music from speakers and sounds around you.</string>
-    <string name="audio_source_internal_description">Captures playback without a capture popup by default. Enable Stereo internal audio below for separate left and right channels. Some apps block capture.</string>
+    <string name="audio_source_internal_description">Captures mono waveform snapshots without a screen-sharing prompt. Enable Stereo internal audio below to request higher-quality playback capture on Android 10 or newer.</string>
     <string name="setting_stereo_internal_audio">Stereo internal audio</string>
-    <string name="stereo_internal_audio_description">Optional for Internal and Auto on Android 10 or newer. Android asks for capture consent each session. Uses mono if unavailable or declined. Off by default; microphone stereo is independent.</string>
+    <string name="stereo_internal_audio_description">Optional on Android 10 or newer. Android asks for capture consent. MilkDrop requests separate left and right channels for Internal and Auto, with mono fallback. Microphone stereo is independent.</string>
     <string name="audio_capture_channel">Playback audio capture</string>
     <string name="audio_capture_title">MilkDrop is listening to playback</string>
     <string name="audio_capture_description">Playback audio is driving your visuals.</string>

@@ -4,7 +4,7 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ## [Unreleased] - v3.0.0 work in progress
 
-### Interface
+### Wavluent interface
 
 - Add a first-run welcome card with gestures, pack download links, and folder setup for
   presets, textures, and optional BeatDrop `.bdtrans` transitions. Show a tap hint after
@@ -42,8 +42,16 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   closes. Resume wallpaper rendering when Android restores its visible surface.
 - Keep a stable color for each drawing finger. Apply uncapped pinch and twist to
   the preset’s zoom and rotation and restore its normal motion when a finger lifts.
-- Restore the main visualizer’s capture lifecycle and microphone fallback.
-  Clear the stereo setting when Android ends the capture session.
+- Keep legacy mono Internal capture available on Android 5+ without a screen-sharing
+  prompt. Use the actual music output rate when the legacy effect reports a stale
+  rate, and keep earlier samples out of short snapshots. Retain the main visualizer’s
+  microphone fallback. Normalize mono capture so the visualizer stays responsive at low
+  playback volume, and clear the waveform when playback pauses, stops or capture stalls.
+- Pause the stereo playback reader during app switches and reuse the approved capture
+  session on return while Android still allows it. Release the session on exit.
+- Carry an active playback grant through short wallpaper and Daydream handoffs.
+  Retry stopped readers while an ambient surface remains visible. Clear the
+  stereo setting when Android ends the capture session.
 - Update projectM and adapt MilkDrop’s preset parser and shader compatibility patches.
 
 ## [2.2.0] - 2026-11-27

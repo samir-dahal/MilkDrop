@@ -15,6 +15,7 @@ class AudioCaptureManager(
     @Volatile
     private var localSource: AudioSource? = null
     @Volatile private var playbackProjection: MediaProjection? = null
+    val isRunning: Boolean get() = localSource?.isRunning == true
 
     fun setPlaybackProjection(projection: MediaProjection?) {
         stopAll()
@@ -37,7 +38,7 @@ class AudioCaptureManager(
                     Log.w(TAG, "Playback PCM unavailable; using legacy output mix", e)
                 }
             }
-            val legacy = InternalAudioSource(sink)
+            val legacy = InternalAudioSource(appContext, sink)
             legacy.start()
             source = legacy
         }

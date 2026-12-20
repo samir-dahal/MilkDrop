@@ -23,20 +23,24 @@ Preset `FFTAttack` and `FFTDecay` values are supported, with defaults of 0.5 and
 - **Microphone:** requests stereo PCM at 44,100 Hz, falling back to mono if the device
   cannot initialize stereo capture. Multiple physical microphones do not guarantee that
   Android exposes separate left/right channels to the app.
-- **Internal, default:** popup-free mono snapshots from Android's Visualizer API on
-  Android 5+. Left and right waveform functions return the same captured channel.
-  Waveform detail is limited by the device's capture size. Overlapping snapshots are
-  analyzed as complete windows, using the reported sample rate even after route changes.
-- **Stereo Internal audio, optional:** Android 10+ playback PCM capture after system
-  consent. Requests stereo before mono, trying 44,100 and 48,000 Hz. Canceling or
-  dismissing consent disables the option and falls back to default mono Internal.
-  The switch is disabled on Android 5–9. Capture policies of the playing app still apply.
+- **Mono Internal:** Android 5+ uses 8-bit mono snapshots from Android's Visualizer API
+  without screen-sharing consent. The two waveform channels receive the same signal.
+  The sample-rate lookup follows the music output route, with the effect's reported
+  rate as a fallback. Short snapshots are padded with silence so older overlapping
+  samples do not carry into the next waveform window. MilkDrop compensates when Android still
+  scales normalized snapshots with the playback volume. If the device returns silence
+  at zero media volume, there are no samples to recover. Paused playback supplies zeros. The renderer
+  clears the last legacy window if capture stops delivering data.
+- **Stereo Internal audio:** this Android 10+ option requests system consent for continuous
+  playback PCM. It requests stereo first and tries 44,100 and 48,000 Hz. Internal and Auto
+  use the legacy path if consent or playback PCM is unavailable. Playback capture
+  policies of the playing app still apply.
 
 Stereo PCM remains separate through processing; mono fallback cannot recreate stereo.
 Microphone and playback PCM are delivered continuously in roughly 5 ms blocks on an
 audio-priority thread, using the platform's minimum recorder buffer size. Analysis windows,
 Android's capture pipeline, rendering cadence and output routing also contribute to latency.
-These block sizes are not an end-to-end latency measurement. Stereo playback capture
+These block sizes are not an end-to-end latency measurement. Playback PCM capture
 cannot be promised the same delay as Visualizer snapshots on every device, and neither
 mode guarantees zero latency. Bluetooth speaker latency is a separate part of perceived sync.
 
