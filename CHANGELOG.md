@@ -16,8 +16,9 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   the start edge when they appear. Animate the alignment and lock only during a
   preset-name announcement. When there is no announcement, keep the title and lock in
   place until the header is fully hidden. Rename the button from **Hold preset** to
-  **Lock preset**. Open the library with **Library** or a swipe
-  up, and restore its search, filters, scroll position, and remote focus on return.
+  **Lock preset**. Open **Preset list** from the dock or with a swipe up. Clear the
+  search with the **X** in the field. Restore search, filters, scroll position, and
+  remote focus on return.
 - Slide Settings and the library in and out over the visualizer. Align the Settings
   insets and put live FPS on its own line in Engine information.
 - Keep the full-size portrait playback controls. In landscape, put compact playback
@@ -33,6 +34,8 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   Yandere (Una), Sirius, and The Pink Thing palettes. The Pink Thing uses the BeatDrop
   transition editor colors. Refine Sirius with golden-yellow panels and scarf-blue
   accents, and soften Yandere (Una) with muted plum and lavender.
+- Show a single picker entry for each adaptive palette. Choose System, Light, or Dark
+  below the palette picker. Reset preserves the selected appearance mode.
 - Apply palette-aware text colors to Settings dropdowns,
   including the frame-rate menu. Put **Custom colors** last with accent and panel
   color pickers, hex input, and up to 80% panel transparency. Keep the dialog opaque
@@ -40,6 +43,10 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   for controls and an opaque High contrast mode.
 
 ### Playback, wallpaper, and compatibility
+
+- Slide the selection highlight between audio sources. Animate Reset for Audio
+  sensitivity, FFT Shader Scaling, and Noise Floor, with defaults of 1.0×, 0.45,
+  and 0.10 respectively.
 
 - Add a sideload build that omits Notification Access and keeps playback buttons,
   Android 5.0 support, and 32-bit and 64-bit ARM and x86 builds. Add optional track

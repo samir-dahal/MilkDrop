@@ -55,7 +55,7 @@
     <string name="btn_previous">Prev</string>
     <string name="btn_next">Next</string>
     <string name="btn_shuffle">Shuffle</string>
-    <string name="btn_playlist">Library</string>
+    <string name="btn_playlist">Preset list</string>
     <string name="preset_none_selected">No preset selected</string>
     <string name="btn_settings">Settings</string>
     <string name="btn_favourite">Favourite</string>
@@ -196,6 +196,7 @@
     <string name="fft_shader_noise_floor_value">FFT Shader Noise Floor: %1$.2f</string>
 
     <string name="playlist_search_hint">Search presets…</string>
+    <string name="playlist_clear_search">Clear search</string>
     <string name="playlist_no_results">No presets found. Try different search words.</string>
     <string name="playlist_no_favourite_results">No favourite presets found. Try different search words or turn off the favourites filter.</string>
     <string name="playlist_empty">No presets available.</string>
@@ -212,7 +213,9 @@
     <string name="presets_storage_unavailable">Unable to create the presets or textures folder. Check storage access and available space.</string>
     <string name="setting_swipe_gestures">Swipe gestures</string>
     <string name="swipe_gestures_description">Swipe left for the next preset, right for the previous preset, up to open the preset list, or down to turn shuffle on or off. Swipe on the visuals with the sidebar shown or hidden. Gestures are paused while Settings or the preset list is open.</string>
-    <string name="reset_audio_sensitivity">Reset</string>
+    <string name="reset_audio_setting">Reset</string>
+    <string name="reset_fft_shader_scaling_description">Reset FFT shader scaling to its default</string>
+    <string name="reset_fft_shader_noise_floor_description">Reset FFT shader noise floor to its default</string>
     <string name="reset_audio_sensitivity_description">Reset audio sensitivity to 1.0×</string>
     <string name="slider_remote_hint">Remote: Left/Right adjusts the slider. Press OK to reach the number field or Reset; Up/Down moves through settings.</string>
     <string name="switch_live_receiver">Switch to Live Receiver</string>

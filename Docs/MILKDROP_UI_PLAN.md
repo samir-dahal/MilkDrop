@@ -33,12 +33,15 @@ Offer **High contrast** as a separate toggle with opaque panels and stronger out
 
 ## Dock and side rail
 
-- **Portrait** · Open a bottom dock with a tappable preset title, favourite and lock actions, and a second row for previous track, play or pause, and next track. Put Library and Settings within one tap. Keep Cast and the optional FPS counter near the top with visible separation.
+- **Portrait** · Open a bottom dock with a tappable preset title, favourite and lock actions, and a second row for previous track, play or pause, and next track. Put Preset list and Settings within one tap. Keep Cast and the optional FPS counter near the top with visible separation.
 - **Landscape and TV** · Use a side rail with the same actions. Start TV focus on the active preset. Move down the rail in reading order and restore focus to the control that opened a panel. Back closes the topmost panel before returning to the visualizer.
 - **Full build** · Show track info and artwork in the dock when enabled. Keep the existing temporary track announcement clear of playback controls. The sideload build shows playback buttons and omits Notification Access.
 - **Motion** · Reveal controls with a short fade and small slide, around 160–200 ms. Keep motion on the panels, with a steady visualizer underneath. Use immediate state changes when system animations are disabled. Keep the UI responsive while presets load.
 
-## Preset library
+## Preset list
+
+Show a clear button in the search field when it contains text. Clearing the query
+keeps the active favourites filter.
 
 Keep search and the All and Favourites filters visible while the list scrolls. Tapping the active preset opens the library at that entry. Preserve the query, filter, scroll position, and focus when returning. Mark the current preset with an icon and a text or accessibility state so it stays recognizable without color.
 
@@ -58,8 +61,9 @@ Use one scrollable layout with a persistent header and clear group labels.
 | Displays | Cast and wireless display |
 | Wallpaper & screensaver | System launch actions, Single Visual Mode, and selected preset |
 
-**Colors and contrast** offers both variants of The Pink Thing from the BeatDrop
-transition editor. The dark variant uses charcoal with a bright pink accent.
+**Colors and contrast** shows one entry per adaptive palette. The mode picker below
+it offers System, Light, and Dark. Reset keeps the selected mode. The Pink Thing
+uses the light and dark palettes from the BeatDrop transition editor. The dark variant uses charcoal with a bright pink accent.
 The light variant uses blush with a deep rose accent. Sirius uses golden ochre
 with a light scarf-blue accent in dark mode and pale sun yellow with a deeper
 blue accent in light mode. Yandere (Una) uses deep plum with a muted lavender

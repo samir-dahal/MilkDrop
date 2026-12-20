@@ -1,6 +1,7 @@
 package com.milkdrop.visualizer.ui
 
 import android.Manifest
+import android.animation.ValueAnimator
 import android.app.WallpaperManager
 import android.content.ActivityNotFoundException
 import android.content.ComponentName
@@ -25,11 +26,11 @@ import android.view.SurfaceHolder
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
+import android.view.animation.DecelerateInterpolator
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.RadioGroup
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
@@ -538,6 +539,7 @@ open class MainActivity : AppCompatActivity() {
         binding.settingsFontLabel.text = getString(R.string.appearance_font_summary,
             fontName ?: getText(R.string.appearance_font_system))
         binding.btnResetFont.isEnabled = fontName != null
+        ViewCompat.requestApplyInsets(binding.root)
     }
 
     private fun importUiFont(uri: Uri) {
@@ -583,7 +585,7 @@ open class MainActivity : AppCompatActivity() {
         binding.fpsBadge.background = value.readableSheet(this)
         binding.presetHeader.background = value.readableSheet(this, 24)
         listOf(binding.settingsToolbar, binding.trackInfo, binding.libraryHeading, binding.playlistResultsStatus,
-            binding.playlistSearch.parent as View, binding.wallpaperSelectionBar).forEach {
+            binding.playlistSearchField.parent as View, binding.wallpaperSelectionBar).forEach {
             it.background = value.readabilityBackdrop(this)
         }
         binding.controlsHint.background = value.surface(this, 24)
@@ -614,9 +616,10 @@ open class MainActivity : AppCompatActivity() {
                     value.styleSwitch(view)
                     view.background = value.control(this)
                 }
+                is AudioSourceGroup -> view.applyAppearance(value)
                 is android.widget.RadioButton -> {
-                    view.setTextColor(value.checked())
-                    view.background = value.control(this, checkable = true)
+                    view.setTextColor(value.primary)
+                    view.background = value.copy(customTransparency = 0).control(this)
                 }
                 is SeekBar -> {
                     view.progressTintList = android.content.res.ColorStateList.valueOf(value.focus)
@@ -1101,8 +1104,11 @@ open class MainActivity : AppCompatActivity() {
                 // Reserve the entire FPS/Cast row and its gap even while those controls animate away.
                 val utilitiesBottom = bars.top + headerMargin + maxOf(binding.presetHeader.height, dp(48)) +
                     dp(6) + binding.topUtilities.layoutParams.height
+                val listButton = binding.btnPlaylist
+                val listLabelFits = listButton.paint.measureText(listButton.text.toString()) <=
+                    dp(PresetCorner.BUTTON_WIDTH) - listButton.paddingStart - listButton.paddingEnd
                 val useArc = rootHeight - utilitiesBottom >= dp(PresetCorner.SIZE + 6) &&
-                    rootWidth - bars.left - bars.right >= dp(PresetCorner.SIZE + 224) &&
+                    rootWidth - bars.left - bars.right >= dp(PresetCorner.SIZE + 224) && listLabelFits &&
                     bars.bottom <= PresetCorner.bottomClearance(this) && resources.configuration.fontScale < 1.25f
                 arrangePresetCorner(useArc)
                 landscapePresetPanel.updateLayoutParams<FrameLayout.LayoutParams> {
@@ -1130,6 +1136,7 @@ open class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (graphicsBlocked) return
+        appearance = appearance.copy(systemDark = newConfig.darkAppearance)
         applyOrientation(newConfig.orientation)
     }
 
@@ -1547,20 +1554,22 @@ open class MainActivity : AppCompatActivity() {
             binding.switchScreenDependentRendering, binding.switchShowFps, binding.switchStereoInternalAudio,
             binding.switchTrackInfo, binding.switchAlbumArt, binding.switchSingleVisual,
             binding.switchSwipeGestures, binding.resetAudioSensitivity,
+            binding.resetFftShaderScaling, binding.resetFftShaderNoiseFloor,
             binding.sliderMeshSizeX, binding.sliderMeshSizeY, binding.inputMeshSizeX, binding.inputMeshSizeY,
             binding.sliderAudioSensitivity, binding.sliderFftShaderScaling, binding.sliderFftShaderNoiseFloor).forEach {
             it.setBackgroundResource(R.drawable.remote_focus_background)
         }
         setupSliderCompanion(binding.sliderMeshSizeX, binding.inputMeshSizeX)
         setupSliderCompanion(binding.sliderMeshSizeY, binding.inputMeshSizeY)
-        setupSliderCompanion(binding.sliderAudioSensitivity, binding.resetAudioSensitivity)
         binding.sliderMeshSizeX.nextFocusDownId = R.id.sliderMeshSizeY
         binding.inputMeshSizeX.nextFocusDownId = R.id.inputMeshSizeY
         binding.sliderMeshSizeY.nextFocusUpId = R.id.sliderMeshSizeX
         binding.inputMeshSizeY.nextFocusUpId = R.id.inputMeshSizeX
         binding.inputMeshSizeY.nextFocusDownId = R.id.spinnerQuality
-        binding.resetAudioSensitivity.nextFocusDownId = R.id.sliderFftShaderScaling
-        binding.resetAudioSensitivity.nextFocusUpId = R.id.sliderAudioSensitivity
+        binding.resetAudioSensitivity.nextFocusDownId = R.id.resetFftShaderScaling
+        binding.resetFftShaderScaling.nextFocusUpId = R.id.resetAudioSensitivity
+        binding.resetFftShaderScaling.nextFocusDownId = R.id.resetFftShaderNoiseFloor
+        binding.resetFftShaderNoiseFloor.nextFocusUpId = R.id.resetFftShaderScaling
         binding.btnCloseSettings.setOnClickListener { closeSettingsSheet() }
         binding.switchPresetNameDuringTransitions.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener
@@ -1647,30 +1656,33 @@ open class MainActivity : AppCompatActivity() {
             if (checked && settings.audioInput == AudioInput.MIC) startAudioInput(AudioInput.INTERNAL)
             else startPersistedAudioSource()
         }
-        binding.groupAudioSource.onUserSelection { id ->
-            audioCaptureManager.stopAll()
-            startAudioInput(AUDIO_INPUT_BUTTON_IDS.entries.first { it.value == id }.key)
+        binding.groupAudioSource.setOnCheckedChangeListener { _, id ->
+            binding.groupAudioSource.moveSelection()
+            if (!updatingControls && id != View.NO_ID) {
+                audioCaptureManager.stopAll()
+                startAudioInput(AUDIO_INPUT_BUTTON_IDS.entries.first { it.value == id }.key)
+            }
         }
         binding.switchSwipeGestures.setOnCheckedChangeListener { _, checked ->
             settings.swipeGesturesEnabled = checked
         }
-        binding.resetAudioSensitivity.setOnClickListener {
-            settings.audioSensitivity = AudioTuning.SENSITIVITY_DEFAULT
-            binding.sliderAudioSensitivity.progress = (AudioTuning.SENSITIVITY_DEFAULT * 10).roundToInt()
-            surfaceView.milkDropRenderer.audioSensitivity = settings.audioSensitivity
-            updateAudioTuningLabels()
-        }
-        binding.sliderAudioSensitivity.onUserProgress { progress ->
+        binding.sliderAudioSensitivity.onUserProgress(
+            binding.resetAudioSensitivity, (AudioTuning.SENSITIVITY_DEFAULT * 10).roundToInt(),
+        ) { progress ->
             settings.audioSensitivity = progress / 10.0f
             surfaceView.milkDropRenderer.audioSensitivity = settings.audioSensitivity
             updateAudioTuningLabels()
         }
-        binding.sliderFftShaderScaling.onUserProgress { progress ->
+        binding.sliderFftShaderScaling.onUserProgress(
+            binding.resetFftShaderScaling, (AudioTuning.FFT_SCALING_DEFAULT * 100).roundToInt(),
+        ) { progress ->
             settings.fftShaderScaling = progress / 100.0f
             surfaceView.milkDropRenderer.fftShaderScaling = settings.fftShaderScaling
             updateAudioTuningLabels()
         }
-        binding.sliderFftShaderNoiseFloor.onUserProgress { progress ->
+        binding.sliderFftShaderNoiseFloor.onUserProgress(
+            binding.resetFftShaderNoiseFloor, (AudioTuning.FFT_NOISE_FLOOR_DEFAULT * 100).roundToInt(),
+        ) { progress ->
             settings.fftShaderNoiseFloor = progress / 100.0f
             surfaceView.milkDropRenderer.fftShaderNoiseFloor = settings.fftShaderNoiseFloor
             updateAudioTuningLabels()
@@ -1894,15 +1906,47 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun SeekBar.onUserProgress(action: (Int) -> Unit) {
+    private fun SeekBar.onUserProgress(
+        reset: View? = null,
+        defaultProgress: Int = 0,
+        action: (Int) -> Unit,
+    ) {
+        var resetAnimation: ValueAnimator? = null
         keyProgressIncrement = 1
         setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser && !updatingControls) action(progress)
+                if (fromUser && !updatingControls) {
+                    resetAnimation?.cancel()
+                    action(progress)
+                }
             }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+                resetAnimation?.takeIf { it.isStarted }?.end()
+            }
+
             override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
         })
+        if (reset != null) {
+            setupSliderCompanion(this, reset)
+            reset.setOnClickListener {
+                resetAnimation?.cancel()
+                action(defaultProgress)
+                val animate = isShown && OverlayMotion.animationsEnabled(context)
+                if (Build.VERSION.SDK_INT >= 24) {
+                    setProgress(defaultProgress, animate)
+                } else if (animate && progress != defaultProgress) {
+                    resetAnimation = ValueAnimator.ofInt(progress, defaultProgress).apply {
+                        duration = 220L
+                        interpolator = DecelerateInterpolator()
+                        addUpdateListener { progress = it.animatedValue as Int }
+                        start()
+                    }
+                } else {
+                    progress = defaultProgress
+                }
+            }
+        }
     }
 
     private fun settingsDropdown(labels: List<CharSequence>): ArrayAdapter<CharSequence> =
@@ -1984,13 +2028,6 @@ open class MainActivity : AppCompatActivity() {
                 if (!updatingControls && position >= 0) action(position)
             }
             override fun onNothingSelected(parent: AdapterView<*>?) = Unit
-        }
-    }
-
-    /** Runs [action] when the user picks a different option, not when code changes the selection. */
-    private fun RadioGroup.onUserSelection(action: (checkedId: Int) -> Unit) {
-        setOnCheckedChangeListener { _, checkedId ->
-            if (!updatingControls && checkedId != View.NO_ID) action(checkedId)
         }
     }
 
@@ -2080,7 +2117,26 @@ open class MainActivity : AppCompatActivity() {
             scheduleSearch()
         }
         updateFavouritesOnlyButton()
-        binding.playlistSearch.doAfterTextChanged { scheduleSearch() }
+        val search = binding.playlistSearch
+        val clearSearch = binding.btnClearPlaylistSearch
+        val searchEndPadding = search.paddingEnd
+        fun updateClearSearch(hasQuery: Boolean) {
+            clearSearch.isVisible = hasQuery
+            search.setPaddingRelative(search.paddingStart, search.paddingTop,
+                searchEndPadding + if (hasQuery) dp(48) else 0, search.paddingBottom)
+            search.nextFocusRightId = if (hasQuery) clearSearch.id else binding.btnFavouritesOnly.id
+            binding.btnFavouritesOnly.nextFocusLeftId = if (hasQuery) clearSearch.id else search.id
+        }
+        updateClearSearch(!search.text.isNullOrEmpty())
+        search.doAfterTextChanged {
+            val hasQuery = !it.isNullOrEmpty()
+            updateClearSearch(hasQuery)
+            scheduleSearch(if (hasQuery) SEARCH_DEBOUNCE_MS else 0L)
+        }
+        clearSearch.setOnClickListener {
+            if (clearSearch.hasFocus()) search.requestFocus()
+            search.text.clear()
+        }
         binding.btnClosePlaylist.setOnKeyListener { _, key, event ->
             if (key == KeyEvent.KEYCODE_DPAD_RIGHT) {
                 if (event.action == KeyEvent.ACTION_DOWN) {
@@ -2096,8 +2152,9 @@ open class MainActivity : AppCompatActivity() {
             if (remoteNavigation && !keyboardVisible && event.action == KeyEvent.ACTION_DOWN &&
                 (key == KeyEvent.KEYCODE_DPAD_LEFT || key == KeyEvent.KEYCODE_DPAD_RIGHT)) {
                 // EditText otherwise consumes these arrows for its cursor, trapping header focus.
-                if (key == KeyEvent.KEYCODE_DPAD_RIGHT) binding.btnFavouritesOnly.requestFocus()
-                else presetAdapter.focusLastRow(binding.playlistRecyclerView, 2)
+                if (key == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                    (if (clearSearch.isVisible) clearSearch else binding.btnFavouritesOnly).requestFocus()
+                } else presetAdapter.focusLastRow(binding.playlistRecyclerView, 2)
                 consumedRemoteKeys.add(key)
                 true
             } else false
@@ -2193,7 +2250,7 @@ open class MainActivity : AppCompatActivity() {
      * Waits for a pause in typing, then filters ~15k paths off the main thread, so each keystroke
      * doesn't re-filter and rebind the whole list. Results from an older query are dropped.
      */
-    private fun scheduleSearch() {
+    private fun scheduleSearch(delay: Long = SEARCH_DEBOUNCE_MS) {
         binding.playlistSearch.removeCallbacks(pendingSearch)
         val generation = ++searchGeneration
         pendingSearch = Runnable {
@@ -2208,7 +2265,7 @@ open class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        binding.playlistSearch.postDelayed(pendingSearch, SEARCH_DEBOUNCE_MS)
+        binding.playlistSearch.postDelayed(pendingSearch, delay)
     }
 
     private fun showSearchResults(entries: List<PresetEntry>, query: String) {

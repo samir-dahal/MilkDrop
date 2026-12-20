@@ -609,7 +609,7 @@
                     android:labelFor="@id/groupAudioSource"
                     android:text="@string/setting_audio_source" />
 
-                <RadioGroup
+                <com.milkdrop.visualizer.ui.AudioSourceGroup
                     android:id="@+id/groupAudioSource"
                     style="@style/SegmentedGroup">
 
@@ -628,7 +628,7 @@
                         style="@style/Segment"
                         android:text="@string/audio_source_internal" />
 
-                </RadioGroup>
+                </com.milkdrop.visualizer.ui.AudioSourceGroup>
 
                 <TextView
                     android:id="@+id/audioSourceDescription"
@@ -675,7 +675,7 @@
                         android:id="@+id/resetAudioSensitivity"
                         android:layout_width="wrap_content"
                         android:layout_height="48dp"
-                        android:text="@string/reset_audio_sensitivity"
+                        android:text="@string/reset_audio_setting"
                         android:contentDescription="@string/reset_audio_sensitivity_description" />
                 </LinearLayout>
 
@@ -692,11 +692,24 @@
                     android:labelFor="@id/sliderFftShaderScaling"
                     android:text="@string/setting_fft_shader_scaling" />
 
-                <SeekBar
-                    android:id="@+id/sliderFftShaderScaling"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:max="200" />
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <SeekBar
+                        android:id="@+id/sliderFftShaderScaling"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:max="200" />
+                    <Button
+                        android:id="@+id/resetFftShaderScaling"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:text="@string/reset_audio_setting"
+                        android:contentDescription="@string/reset_fft_shader_scaling_description" />
+                </LinearLayout>
 
                 <TextView
                     android:id="@+id/fftShaderNoiseFloorLabel"
@@ -704,11 +717,24 @@
                     android:labelFor="@id/sliderFftShaderNoiseFloor"
                     android:text="@string/setting_fft_shader_noise_floor" />
 
-                <SeekBar
-                    android:id="@+id/sliderFftShaderNoiseFloor"
+                <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
-                    android:max="100" />
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+                    <SeekBar
+                        android:id="@+id/sliderFftShaderNoiseFloor"
+                        android:layout_width="0dp"
+                        android:layout_height="48dp"
+                        android:layout_weight="1"
+                        android:max="100" />
+                    <Button
+                        android:id="@+id/resetFftShaderNoiseFloor"
+                        android:layout_width="wrap_content"
+                        android:layout_height="48dp"
+                        android:text="@string/reset_audio_setting"
+                        android:contentDescription="@string/reset_fft_shader_noise_floor_description" />
+                </LinearLayout>
 
                 <TextView android:id="@+id/controlsSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/settings_controls_group" />
 
@@ -987,18 +1013,38 @@
             android:gravity="center_vertical"
             android:padding="8dp">
 
-            <EditText
-                android:id="@+id/playlistSearch"
-                android:nextFocusRight="@id/btnFavouritesOnly"
-                android:nextFocusDown="@id/playlistRecyclerView"
+            <FrameLayout
+                android:id="@+id/playlistSearchField"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:inputType="text"
-                android:maxLines="1"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#888888"
-                android:hint="@string/playlist_search_hint" />
+                android:layout_weight="1">
+
+                <EditText
+                    android:id="@+id/playlistSearch"
+                    android:nextFocusRight="@id/btnFavouritesOnly"
+                    android:nextFocusDown="@id/playlistRecyclerView"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:gravity="start|center_vertical"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:textColor="#FFFFFF"
+                    android:textColorHint="#888888"
+                    android:hint="@string/playlist_search_hint" />
+
+                <ImageButton
+                    android:id="@+id/btnClearPlaylistSearch"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_gravity="end|center_vertical"
+                    android:contentDescription="@string/playlist_clear_search"
+                    android:nextFocusLeft="@id/playlistSearch"
+                    android:nextFocusRight="@id/btnFavouritesOnly"
+                    android:nextFocusDown="@id/playlistRecyclerView"
+                    android:src="@drawable/ic_close"
+                    android:visibility="gone" />
+            </FrameLayout>
 
             <!-- Shows only favourites when activated. -->
             <TextView

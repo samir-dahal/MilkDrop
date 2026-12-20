@@ -8,19 +8,21 @@
     <string name="appearance_preview">Panel preview</string>
     <string name="appearance_restore">Reset</string>
     <string name="appearance_apply">Apply</string>
+    <string name="appearance_mode">Appearance mode</string>
+    <string-array name="appearance_modes">
+        <item>System</item>
+        <item>Light</item>
+        <item>Dark</item>
+    </string-array>
     <string-array name="appearance_palettes">
         <item>Mint</item>
         <item>Sky</item>
         <item>Amber</item>
         <item>Lilac</item>
         <item>BeatDrop</item>
-        <item>BeatDrop (light)</item>
         <item>Yandere (Una)</item>
-        <item>Yandere (Una) (light)</item>
         <item>The Pink Thing</item>
-        <item>The Pink Thing (light)</item>
         <item>Sirius</item>
-        <item>Sirius (light)</item>
         <item>Custom colors</item>
     </string-array>
     <string name="settings_visuals_group">Visuals</string>
@@ -32,8 +34,8 @@
     <string name="controls_help_remote">Use the directional pad to move between controls and Select to activate one. Previous and Next change the visual. Use the lock to hold the current preset.</string>
     <string name="wavluent_intro_title">Meet the new UI rework: Wavluent</string>
     <string name="wavluent_intro_look">Tap the visualizer to reveal softly animated controls. Tap the visualizer again to give the graphics the whole screen. During a preset change, the preset name can briefly appear on its own.</string>
-    <string name="wavluent_intro_controls">In portrait, the bottom dock brings preset and playback controls together. In landscape, preset controls curve around the lower-right corner where space allows, with playback controls on the left. Open Library to browse or save your favourites with the heart.</string>
-    <string name="wavluent_intro_appearance">Open Settings, then Appearance, to choose a light or dark theme. Use Custom colors to change the accent, panel color, and panel transparency. Turn on High contrast for stronger separation between text and controls.</string>
+    <string name="wavluent_intro_controls">In portrait, the bottom dock brings preset and playback controls together. In landscape, preset controls curve around the lower-right corner where space allows, with playback controls on the left. Open Preset list to browse or save your favourites with the heart.</string>
+    <string name="wavluent_intro_appearance">In Settings, open Colors and contrast to choose a palette. BeatDrop, Yandere (Una), The Pink Thing, and Sirius can follow the system or use Light or Dark. Use Custom colors to change the accent, panel color, and panel transparency. Turn on High contrast for stronger separation between text and controls.</string>
     <string name="wavluent_intro_fonts">In Settings, find Choose font below Colors and contrast. Pick a .ttf or .otf file to change the app’s text immediately. Tap Reset to system font to restore the original text style. Settings also has Controls help for gestures and shortcuts.</string>
     <string name="appearance_font_summary">Font · %1$s</string>
     <string name="appearance_font_choose">Choose font (.ttf or .otf)</string>
@@ -48,8 +50,8 @@
     <string name="welcome_reveal_touch">Tap the visual. Tap again to hide the dock.</string>
     <string name="welcome_reveal_remote">Press OK, then use the arrow buttons to move between controls.</string>
     <string name="welcome_navigate">Browse presets</string>
-    <string name="welcome_navigate_touch">Swipe left or right to switch presets. Swipe up or choose Library to browse all presets.</string>
-    <string name="welcome_navigate_remote">Use the preset buttons to switch visuals, or choose Library to browse all presets.</string>
+    <string name="welcome_navigate_touch">Swipe left or right to switch presets. Swipe up or choose Preset list to browse all presets.</string>
+    <string name="welcome_navigate_remote">Use the preset buttons to switch visuals, or choose Preset list to browse all presets.</string>
     <string name="welcome_modes">Draw or move the visual</string>
     <string name="welcome_modes_touch">Choose Draw or Zoom &amp; Rotate in Settings. Use one or more fingers to draw, or two to zoom and twist.</string>
     <string name="welcome_add_files">Grant file access when prompted so MilkDrop can set up its folders. Extract your pack and copy the .milk presets to MilkDropApp/presets, textures to MilkDropApp/textures, and any optional BeatDrop custom HLSL transitions (.bdtrans) to MilkDropApp/transitions. Return to MilkDrop to load the files.</string>

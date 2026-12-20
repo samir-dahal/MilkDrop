@@ -1,6 +1,8 @@
 package com.milkdrop.visualizer.ui
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
@@ -22,15 +24,24 @@ import androidx.core.view.ViewCompat
 import com.milkdrop.visualizer.R
 import kotlin.math.roundToInt
 
+internal enum class AppearanceMode { SYSTEM, LIGHT, DARK }
+
+internal val Configuration.darkAppearance: Boolean
+    get() = (uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO
+
 internal data class Appearance(
     val palette: Int = 0,
     val customAccent: Int = accents[0],
     val highContrast: Boolean = false,
     val customPanel: Int = panels[0],
     val customTransparency: Int = DEFAULT_TRANSPARENCY,
+    val mode: AppearanceMode = AppearanceMode.SYSTEM,
+    val systemDark: Boolean = true,
 ) {
-    val panel = if (palette == CUSTOM) customPanel else panels[palette]
-    val accent = if (palette == CUSTOM) customAccent else accents[palette]
+    private val colors = if (mode == AppearanceMode.LIGHT ||
+        (mode == AppearanceMode.SYSTEM && !systemDark)) lightPalettes[palette] ?: palette else palette
+    val panel = if (palette == CUSTOM) customPanel else panels[colors]
+    val accent = if (palette == CUSTOM) customAccent else accents[colors]
     private val onAccent = readableText(accent)
     val primary = readableText(panel)
     val overlayColor: Int = if (highContrast) panel else {
@@ -77,11 +88,6 @@ internal data class Appearance(
     fun activated() = ColorStateList(
         arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf(android.R.attr.state_activated), intArrayOf()),
         intArrayOf(secondary, focus, primary),
-    )
-
-    fun checked() = ColorStateList(
-        arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-        intArrayOf(onAccent, primary),
     )
 
     fun switchColors() = ColorStateList(
@@ -159,9 +165,18 @@ internal data class Appearance(
         const val CUSTOM = 4
         const val DEFAULT_TRANSPARENCY = 16
         const val MAX_TRANSPARENCY = 80
-        const val LAST_PALETTE = 12
-        // Display order can change independently of the IDs stored in preferences.
-        val paletteOrder = listOf(0, 1, 2, 3, 5, 7, 6, 8, 11, 12, 9, 10, CUSTOM)
+        // Keep the original preference IDs. Light variants share their dark variant's picker entry.
+        val paletteOrder = listOf(0, 1, 2, 3, 5, 6, 11, 9, CUSTOM)
+        private val lightPalettes = mapOf(5 to 7, 6 to 8, 11 to 12, 9 to 10)
+
+        fun basePalette(id: Int) = lightPalettes.entries.firstOrNull { it.value == id }?.key
+            ?: id.takeIf { it in paletteOrder } ?: 0
+
+        fun legacyMode(id: Int) = when (id) {
+            in lightPalettes.values -> AppearanceMode.LIGHT
+            in lightPalettes.keys -> AppearanceMode.DARK
+            else -> AppearanceMode.SYSTEM
+        }
         private val panels = intArrayOf(0xff1b222b.toInt(), 0xff172332.toInt(), 0xff28221e.toInt(),
             0xff271d30.toInt(), 0xff1b222b.toInt(), 0xff1c132d.toInt(), 0xff251b2b.toInt(),
             // Sirius keeps the render's golden-yellow and scarf-blue hues in both variants.
@@ -173,19 +188,28 @@ internal data class Appearance(
     }
 }
 
-internal class AppearancePreferences(context: Context) {
+internal class AppearancePreferences(private val context: Context) {
     private val prefs = context.getSharedPreferences("milkdrop_appearance", Context.MODE_PRIVATE)
-    fun read() = Appearance(
-        prefs.getInt("palette", 0).coerceIn(0, Appearance.LAST_PALETTE),
-        prefs.getInt("accent", Appearance.accents[0]) or 0xff000000.toInt(),
-        prefs.getBoolean("high_contrast", false),
-        prefs.getInt("background", 0xff1b222b.toInt()) or 0xff000000.toInt(),
-        prefs.getInt("transparency", Appearance.DEFAULT_TRANSPARENCY).coerceIn(0, Appearance.MAX_TRANSPARENCY),
-    )
+
+    fun read(): Appearance {
+        val storedPalette = prefs.getInt("palette", 0)
+        val mode = prefs.getString("mode", null)
+        return Appearance(
+            palette = Appearance.basePalette(storedPalette),
+            customAccent = prefs.getInt("accent", Appearance.accents[0]) or 0xff000000.toInt(),
+            highContrast = prefs.getBoolean("high_contrast", false),
+            customPanel = prefs.getInt("background", 0xff1b222b.toInt()) or 0xff000000.toInt(),
+            customTransparency = prefs.getInt("transparency", Appearance.DEFAULT_TRANSPARENCY)
+                .coerceIn(0, Appearance.MAX_TRANSPARENCY),
+            mode = AppearanceMode.entries.firstOrNull { it.name == mode } ?: Appearance.legacyMode(storedPalette),
+            systemDark = context.resources.configuration.darkAppearance,
+        )
+    }
+
     fun save(value: Appearance) {
         prefs.edit().putInt("palette", value.palette).putInt("accent", value.customAccent)
             .putInt("background", value.customPanel).putInt("transparency", value.customTransparency)
-            .putBoolean("high_contrast", value.highContrast).apply()
+            .putBoolean("high_contrast", value.highContrast).putString("mode", value.mode.name).apply()
     }
 }
 
@@ -198,43 +222,54 @@ internal fun showAppearancePicker(
     onSave: (Appearance) -> Unit,
 ) {
     val card = MilkDropCard(context, saved.copy(customTransparency = 0), context.getText(R.string.appearance_title))
-    val paletteNames = context.resources.getStringArray(R.array.appearance_palettes)
     var style = saved.copy(customTransparency = 0)
-    val paletteLabel = TextView(context).apply {
-        setText(R.string.appearance_palette)
-        ViewCompat.setAccessibilityHeading(this, true)
-    }
-    card.content.addView(paletteLabel)
-    val palette = AppCompatSpinner(context, Spinner.MODE_DROPDOWN).apply {
-        minimumHeight = context.dp(48)
-        contentDescription = context.getString(R.string.appearance_palette)
-        adapter = object : ArrayAdapter<String>(context, android.R.layout.simple_spinner_item, paletteNames) {
-            override fun getView(position: Int, view: View?, parent: ViewGroup): View =
-                stylePaletteRow(super.getView(position, view, parent) as TextView, position)
+    var systemDark = saved.systemDark
 
-            override fun getDropDownView(position: Int, view: View?, parent: ViewGroup): View =
-                stylePaletteRow(super.getDropDownView(position, view, parent) as TextView, position)
-
-            private fun stylePaletteRow(label: TextView, position: Int): TextView = label.apply {
-                val theme = saved.copy(palette = Appearance.paletteOrder[position])
-                val swatch = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setColor(theme.accent)
-                    setStroke(context.dp(1), style.secondary)
-                    setBounds(0, 0, context.dp(16), context.dp(16))
-                }
-                setCompoundDrawablesRelative(swatch, null, null, null)
-                compoundDrawablePadding = context.dp(10)
-                setTextColor(style.primary)
-                setPaddingRelative(context.dp(12), 0, context.dp(12), 0)
-                minHeight = context.dp(48)
-                gravity = Gravity.CENTER_VERTICAL
-                uiFont.apply(this)
+    fun styleRow(label: TextView, paletteId: Int?) = label.apply {
+        val swatch = paletteId?.let {
+            GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(style.copy(palette = it).accent)
+                setStroke(context.dp(1), style.secondary)
+                setBounds(0, 0, context.dp(16), context.dp(16))
             }
         }
-        setSelection(Appearance.paletteOrder.indexOf(saved.palette))
+        setCompoundDrawablesRelative(swatch, null, null, null)
+        compoundDrawablePadding = context.dp(10)
+        setTextColor(style.primary)
+        setPaddingRelative(context.dp(12), 0, context.dp(12), 0)
+        minHeight = context.dp(48)
+        gravity = Gravity.CENTER_VERTICAL
+        uiFont.apply(this)
     }
-    card.content.addView(palette)
+
+    fun picker(label: Int, choices: Int, selected: Int, paletteIds: List<Int>? = null): Pair<TextView, AppCompatSpinner> {
+        val heading = TextView(context).apply {
+            setText(label)
+            ViewCompat.setAccessibilityHeading(this, true)
+        }
+        card.content.addView(heading)
+        val spinner = AppCompatSpinner(context, Spinner.MODE_DROPDOWN).apply {
+            minimumHeight = context.dp(48)
+            contentDescription = context.getString(label)
+            adapter = object : ArrayAdapter<String>(
+                context, android.R.layout.simple_spinner_item, context.resources.getStringArray(choices),
+            ) {
+                override fun getView(position: Int, view: View?, parent: ViewGroup): View =
+                    styleRow(super.getView(position, view, parent) as TextView, paletteIds?.get(position))
+
+                override fun getDropDownView(position: Int, view: View?, parent: ViewGroup): View =
+                    styleRow(super.getDropDownView(position, view, parent) as TextView, paletteIds?.get(position))
+            }
+            setSelection(selected)
+            card.content.addView(this)
+        }
+        return heading to spinner
+    }
+
+    val (paletteLabel, palette) = picker(R.string.appearance_palette, R.array.appearance_palettes,
+        Appearance.paletteOrder.indexOf(saved.palette), Appearance.paletteOrder)
+    val (modeLabel, mode) = picker(R.string.appearance_mode, R.array.appearance_modes, saved.mode.ordinal)
     val contrast = SwitchCompat(context).apply {
         setText(R.string.appearance_high_contrast)
         minimumHeight = context.dp(48)
@@ -269,8 +304,10 @@ internal fun showAppearancePicker(
     })
 
     fun selectedPalette() = Appearance.paletteOrder[palette.selectedItemPosition.coerceAtLeast(0)]
-    fun selection() = Appearance(selectedPalette(), accentPicker.color, contrast.isChecked,
-        backgroundPicker.color, transparency.progress)
+    fun selection() = Appearance(
+        selectedPalette(), accentPicker.color, contrast.isChecked, backgroundPicker.color, transparency.progress,
+        AppearanceMode.entries[mode.selectedItemPosition.coerceAtLeast(0)], systemDark,
+    )
     val apply = card.action(context.getText(R.string.appearance_apply), primary = true) {
         onSave(selection())
         card.dismiss()
@@ -292,9 +329,14 @@ internal fun showAppearancePicker(
             it.background = style.control(context)
         }
         paletteLabel.setTextColor(style.secondary)
-        palette.setPopupBackgroundDrawable(style.surface(context))
-        palette.backgroundTintList = ColorStateList.valueOf(style.focus)
-        (palette.selectedView as? TextView)?.setTextColor(style.primary)
+        modeLabel.setTextColor(style.secondary)
+        for (picker in listOf(palette, mode)) {
+            picker.setPopupBackgroundDrawable(style.surface(context))
+            picker.backgroundTintList = ColorStateList.valueOf(style.focus)
+            (picker.selectedView as? TextView)?.let {
+                styleRow(it, if (picker == palette) selectedPalette() else null)
+            }
+        }
         previewLabel.setTextColor(style.primary)
         preview.background = selected.sheet(context, 10)
         contrast.setTextColor(style.primary)
@@ -308,10 +350,12 @@ internal fun showAppearancePicker(
         transparency.progressTintList = ColorStateList.valueOf(style.focus)
         transparency.thumbTintList = style.switchColors()
     }
-    palette.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+    val pickerListener = object : AdapterView.OnItemSelectedListener {
         override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) = refresh()
         override fun onNothingSelected(parent: AdapterView<*>?) = Unit
     }
+    palette.onItemSelectedListener = pickerListener
+    mode.onItemSelectedListener = pickerListener
     transparency.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
         override fun onStartTrackingTouch(bar: SeekBar?) = Unit
         override fun onStopTrackingTouch(bar: SeekBar?) = Unit
@@ -320,7 +364,6 @@ internal fun showAppearancePicker(
     accentPicker.onChange = ::refresh
     backgroundPicker.onChange = ::refresh
     contrast.setOnCheckedChangeListener { _, _ -> refresh() }
-    // Reset may keep the palette, transparency and contrast at their original values.
     reset.setOnClickListener {
         val defaults = Appearance()
         palette.setSelection(0)
@@ -330,6 +373,17 @@ internal fun showAppearancePicker(
         contrast.isChecked = false
         refresh()
     }
+    val appContext = context.applicationContext
+    val configuration = object : ComponentCallbacks {
+        override fun onConfigurationChanged(newConfig: Configuration) {
+            systemDark = newConfig.darkAppearance
+            refresh()
+        }
+
+        override fun onLowMemory() = Unit
+    }
     refresh()
     card.show()
+    appContext.registerComponentCallbacks(configuration)
+    card.setOnDismissListener { appContext.unregisterComponentCallbacks(configuration) }
 }

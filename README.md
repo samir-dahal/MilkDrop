@@ -160,7 +160,7 @@ shortcuts; touch input still reaches the preset shader pointer variables.
 Taps and swipes on the visualization are silent. Buttons, Settings and the preset list keep
 their normal interaction sounds, subject to the device's sound settings.
 After opening the library with a swipe up or remote Up, closing it or selecting a preset
-returns to the visualizer with the controls hidden. Opening it with **Library** returns you to the controls. Settings
+returns to the visualizer with the controls hidden. Opening it with **Preset list** returns you to the controls. Settings
 and the library slide in and out from the bottom and let the visualizer show through.
 
 The preset title is a display-only label at the top. The lock button appears beside it while
@@ -171,7 +171,7 @@ show the title even when the controls are hidden.
   even with shuffle on.
 - **Shuffle** — random order instead of folder order.
 - **Favourite** — mark the preset that's showing as a favourite.
-- **Library** — browse and search all presets; tap one to jump to it. Each row has a favourite and a
+- **Preset list** — browse or search presets, then tap one to jump to it. Tap the **X** in the search field to clear the query. Each row has a favourite and a
   hide button, and **Favourites** shows only favourites. Hidden presets stay in the list, dimmed,
   but Next, Shuffle and Auto-advance skip them. Back closes the list.
   Search ignores case and extra whitespace and matches all words in any order, including
@@ -347,11 +347,16 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
 
 The audio sliders apply immediately and are saved. Audio sensitivity affects the samples
 used for visualization, while FFT scaling and noise floor adjust shader FFT output.
+The audio source highlight slides between Auto, Mic, and Internal. Each audio slider has
+a **Reset** button that animates back to its default. Audio sensitivity returns to 1.0×,
+FFT Shader Scaling to 0.45, and Noise Floor to 0.10.
 Auto requires microphone permission. It pauses capture while the app is in the background
 and resumes automatically when you return. Your selected audio mode is saved across launches.
 
 **Settings → Appearance → Colors and contrast** offers Mint, Sky, Amber, and Lilac.
-BeatDrop, Yandere (Una), The Pink Thing, and Sirius each have dark and light variants.
+BeatDrop, Yandere (Una), The Pink Thing, and Sirius each appear once in the palette picker.
+Choose **System**, **Light**, or **Dark** under **Appearance mode** to control which
+variant they use. **Reset** keeps the selected appearance mode.
 The Pink Thing uses the BeatDrop transition editor palette, with charcoal and bright
 pink in dark mode and blush and deep rose in light mode. Sirius pairs yellow-toned
 panels with scarf-blue accents. Yandere (Una) pairs muted plum and lavender.
