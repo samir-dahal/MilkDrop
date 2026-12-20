@@ -775,6 +775,13 @@
                 <TextView android:id="@+id/appearanceSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/appearance_title" />
 
                 <Button android:id="@+id/btnAppearance" style="@style/SettingsNavigationRow" android:text="@string/appearance_choose" />
+                <TextView
+                    android:id="@+id/settingsFontLabel"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="12dp" />
+                <Button android:id="@+id/btnChooseFont" style="@style/SettingsNavigationRow" android:text="@string/appearance_font_choose" />
+                <Button android:id="@+id/btnResetFont" style="@style/SettingsNavigationRow" android:text="@string/appearance_font_reset" />
 
                 <TextView
                     android:id="@+id/wallpaperSection"

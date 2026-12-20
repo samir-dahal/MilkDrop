@@ -92,6 +92,12 @@ open class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
     private val appearancePreferences by lazy { AppearancePreferences(this) }
+    internal val uiFont by lazy { UiFont(this) }
+    private val fontReader = Executors.newSingleThreadExecutor()
+    private var fontRequest = 0
+    private val fontPicker = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) importUiFont(uri)
+    }
     private var appearance = Appearance()
     private val overlays = OverlayMotion()
     private lateinit var presetLock: PresetLockMotion
@@ -401,6 +407,7 @@ open class MainActivity : AppCompatActivity() {
         setupPlaylistPanel()
         startupHintPending = savedInstanceState?.getBoolean("controls_hint_pending") == true
         applyAppearance(appearancePreferences.read())
+        applyUiFont()
         onBackPressedDispatcher.addCallback(this, closePanelOnBack)
         onBackPressedDispatcher.addCallback(this, stopReceiverOnBack)
         applyOrientation(resources.configuration.orientation)
@@ -485,6 +492,7 @@ open class MainActivity : AppCompatActivity() {
         card.paragraph(R.string.wavluent_intro_look)
         card.paragraph(R.string.wavluent_intro_controls)
         card.paragraph(R.string.wavluent_intro_appearance)
+        card.paragraph(R.string.wavluent_intro_fonts)
         card.action(getText(R.string.welcome_open), primary = true) {
             wavluentIntroShowing = false
             settings.welcomeCompleted = true
@@ -520,6 +528,47 @@ open class MainActivity : AppCompatActivity() {
         }
         binding.controlsHint.removeCallbacks(hideControlsHint)
         binding.controlsHint.postDelayed(hideControlsHint, 4_000)
+    }
+
+    private fun applyUiFont() {
+        uiFont.apply(binding.root)
+        presetAdapter.refreshFont()
+        presetTitleMotion.refreshTitle()
+        val fontName = uiFont.name
+        binding.settingsFontLabel.text = getString(R.string.appearance_font_summary,
+            fontName ?: getText(R.string.appearance_font_system))
+        binding.btnResetFont.isEnabled = fontName != null
+    }
+
+    private fun importUiFont(uri: Uri) {
+        val request = ++fontRequest
+        val font = uiFont
+        fontReader.execute {
+            val result = runCatching { font.read(uri) }
+            runOnUiThread {
+                val imported = result.getOrNull()
+                try {
+                    if (!isDestroyed && request == fontRequest) {
+                        runCatching { font.install(result.getOrThrow()) }
+                            .onSuccess { applyUiFont() }
+                            .onFailure { showFontError() }
+                    }
+                } finally {
+                    imported?.file?.delete()
+                }
+            }
+        }
+    }
+
+    private fun resetUiFont() {
+        fontRequest++
+        runCatching { uiFont.reset() }
+            .onSuccess { applyUiFont() }
+            .onFailure { showFontError() }
+    }
+
+    private fun showFontError() {
+        Toast.makeText(this, R.string.appearance_font_error, Toast.LENGTH_LONG).show()
     }
 
     private fun applyAppearance(value: Appearance) {
@@ -1342,6 +1391,7 @@ open class MainActivity : AppCompatActivity() {
         }
         searchExecutor.shutdownNow()
         ratingsWriter.shutdown() // lets a pending save finish
+        fontReader.shutdownNow()
     }
 
     private fun setImmersiveFullscreen() {
@@ -1481,11 +1531,15 @@ open class MainActivity : AppCompatActivity() {
     private fun setupSettingsSheet() {
         binding.btnControlsHelp.setOnClickListener { showWelcome(firstRun = false) }
         binding.btnAppearance.setOnClickListener {
-            showAppearancePicker(this, appearance) {
+            showAppearancePicker(this, appearance, uiFont) {
                 appearancePreferences.save(it)
                 applyAppearance(it)
             }
         }
+        binding.btnChooseFont.setOnClickListener {
+            runCatching { fontPicker.launch(arrayOf("*/*")) }.onFailure { showFontError() }
+        }
+        binding.btnResetFont.setOnClickListener { resetUiFont() }
         binding.switchShowFps.isVisible = !launchedFromAmbientPicker
         binding.engineLiveInfo.isVisible = !launchedFromAmbientPicker
         groupSettingsControls()
@@ -1860,12 +1914,14 @@ open class MainActivity : AppCompatActivity() {
             override fun getView(position: Int, view: View?, parent: ViewGroup): View =
                 (super.getView(position, view, parent) as TextView).apply {
                     setTextColor(appearance.primary)
+                    uiFont.apply(this)
                 }
 
             override fun getDropDownView(position: Int, view: View?, parent: ViewGroup): View =
                 (super.getDropDownView(position, view, parent) as TextView).apply {
                     // Popup rows are outside the Settings view tree and may be recycled.
                     setTextColor(appearance.primary)
+                    uiFont.apply(this)
                 }
         }
 
@@ -1977,6 +2033,7 @@ open class MainActivity : AppCompatActivity() {
     private fun setupPlaylistPanel() {
         binding.playlistRecyclerView.layoutManager = LinearLayoutManager(this)
         presetAdapter = PresetListAdapter(
+            uiFont = uiFont,
             ratings = { ratings },
             appearance = appearance,
             onHeaderFocus = { search ->

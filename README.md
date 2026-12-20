@@ -29,7 +29,10 @@ The first-run welcome card explains the gestures and links to BeatDrop Resources
 MegaPack, and NestDrop's Cream of the Crop. It shows where to put presets, textures, and optional
 BeatDrop `.bdtrans` transitions. The **Tap to show controls** hint appears after permissions.
 Continue to the Wavluent introduction for the portrait dock, landscape controls, and
-appearance options. **Settings → Controls help** provides a separate reference for
+appearance options. In the **Appearance** section of the main Settings screen, use
+**Choose font** below **Colors and contrast** to import a `.ttf` or `.otf` file. MilkDrop applies the font immediately and
+remembers it after relaunch. **Reset to system font** restores the original text style.
+The Wavluent introduction explains these controls. **Settings → Controls help** provides a separate reference for
 gestures, preset navigation, and playback buttons. The preset title centers while the controls
 are hidden and aligns to the start edge when they reappear. The title alignment and lock
 animate only during a preset-name announcement. Otherwise, when you hide the controls,

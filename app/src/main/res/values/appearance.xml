@@ -31,7 +31,14 @@
     <string name="wavluent_intro_title">Meet the new UI rework: Wavluent</string>
     <string name="wavluent_intro_look">Tap the visualizer to reveal softly animated controls. Tap the visualizer again to give the graphics the whole screen. During a preset change, the preset name can briefly appear on its own.</string>
     <string name="wavluent_intro_controls">In portrait, the bottom dock brings preset and playback controls together. In landscape, preset controls curve around the lower-right corner where space allows, with playback controls on the left. Open Library to browse or save your favourites with the heart.</string>
-    <string name="wavluent_intro_appearance">Open Settings, then Appearance, to choose a light or dark palette, set custom colors and panel transparency, or turn on High contrast. Settings also has Controls help for gestures and shortcuts.</string>
+    <string name="wavluent_intro_appearance">Open Settings, then Appearance, to choose a light or dark theme. Use Custom colors to change the accent, panel color, and panel transparency. Turn on High contrast for stronger separation between text and controls.</string>
+    <string name="wavluent_intro_fonts">In Settings, find Choose font below Colors and contrast. Pick a .ttf or .otf file to change the app’s text immediately. Tap Reset to system font to restore the original text style. Settings also has Controls help for gestures and shortcuts.</string>
+    <string name="appearance_font_summary">Font · %1$s</string>
+    <string name="appearance_font_choose">Choose font (.ttf or .otf)</string>
+    <string name="appearance_font_system">System font</string>
+    <string name="appearance_font_reset">Reset to system font</string>
+    <string name="appearance_font_custom">Custom font</string>
+    <string name="appearance_font_error">Couldn’t change the font. Choose a valid .ttf or .otf font up to 32 MiB, or try again.</string>
     <string name="preset_hold">Lock preset</string>
     <string name="preset_current_state">Current preset</string>
     <string name="welcome_reveal">Show controls</string>

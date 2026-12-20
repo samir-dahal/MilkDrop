@@ -54,6 +54,7 @@ Use one scrollable layout with a persistent header and clear group labels.
 | Audio | Capture source, stereo capture, sensitivity, and FFT tuning |
 | Controls | Touch mode, swipe gestures, playback preferences, and Controls help |
 | Appearance | Palette, custom accent, high contrast, and a live preview |
+| Fonts | Choose a .ttf or .otf file or reset to the system font directly below Colors and contrast in main Settings. Changes apply immediately. |
 | Displays | Cast and wireless display |
 | Wallpaper & screensaver | System launch actions, Single Visual Mode, and selected preset |
 

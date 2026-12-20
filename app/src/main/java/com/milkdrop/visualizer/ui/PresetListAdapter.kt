@@ -21,6 +21,7 @@ import java.io.File
 data class PresetEntry(val path: String, val playlistIndex: Int?)
 
 internal class PresetListAdapter(
+    private val uiFont: UiFont,
     private val ratings: () -> PresetRatings,
     private var appearance: Appearance,
     private val onHeaderFocus: (Boolean) -> Unit,
@@ -33,6 +34,8 @@ internal class PresetListAdapter(
     private var currentPath: String? = null
 
     private var lastFocusedPath: String? = null
+
+    fun refreshFont() = notifyItemRangeChanged(0, itemCount, RATINGS_PAYLOAD)
 
     fun updateAppearance(value: Appearance) {
         if (value == appearance) return
@@ -147,6 +150,7 @@ internal class PresetListAdapter(
         holder.itemView.isActivated = current
         holder.name.setTextColor(if (current) appearance.focus else if (hidden) appearance.secondary else appearance.primary)
         holder.folder.setTextColor(appearance.secondary)
+        uiFont.apply(holder.itemView)
         ViewCompat.setStateDescription(holder.itemView, if (current) context.getText(R.string.preset_current_state) else null)
         holder.favourite.isActivated = favourite
         holder.hide.isActivated = hidden

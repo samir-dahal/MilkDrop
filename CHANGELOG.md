@@ -8,7 +8,10 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 - Add a first-run welcome card with gestures, pack download links, and folder setup for
   presets, textures, and optional BeatDrop `.bdtrans` transitions. Follow it with a
-  Wavluent introduction. Provide a separate reference under **Settings → Controls help**.
+  Wavluent introduction that explains layouts, themes, contrast, and custom fonts.
+  Provide a separate reference under **Settings → Controls help**.
+- Add a `.ttf` and `.otf` font picker below **Colors and contrast** on the main Settings screen.
+  Apply the font immediately, keep it across launches, and offer **Reset to system font**.
 - Center the display-only preset title while controls are hidden and align it to
   the start edge when they appear. Animate the alignment and lock only during a
   preset-name announcement. When there is no announcement, keep the title and lock in

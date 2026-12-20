@@ -21,6 +21,7 @@ internal class MilkDropCard(
     title: CharSequence,
     private val compact: Boolean = false,
 ) : Dialog(context) {
+    private val uiFont = (context as? MainActivity)?.uiFont
     val content = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         val horizontal = context.dp(if (compact) 16 else 22)
@@ -84,6 +85,7 @@ internal class MilkDropCard(
     }
 
     override fun show() {
+        uiFont?.apply(content)
         super.show()
         window?.let {
             it.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

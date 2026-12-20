@@ -190,7 +190,12 @@ internal class AppearancePreferences(context: Context) {
 
 internal fun Context.dp(value: Int) = (value * resources.displayMetrics.density).roundToInt()
 
-internal fun showAppearancePicker(context: Context, saved: Appearance, onSave: (Appearance) -> Unit) {
+internal fun showAppearancePicker(
+    context: Context,
+    saved: Appearance,
+    uiFont: UiFont,
+    onSave: (Appearance) -> Unit,
+) {
     val card = MilkDropCard(context, saved.copy(customTransparency = 0), context.getText(R.string.appearance_title))
     val paletteNames = context.resources.getStringArray(R.array.appearance_palettes)
     var style = saved.copy(customTransparency = 0)
@@ -223,6 +228,7 @@ internal fun showAppearancePicker(context: Context, saved: Appearance, onSave: (
                 setPaddingRelative(context.dp(12), 0, context.dp(12), 0)
                 minHeight = context.dp(48)
                 gravity = Gravity.CENTER_VERTICAL
+                uiFont.apply(this)
             }
         }
         setSelection(Appearance.paletteOrder.indexOf(saved.palette))
