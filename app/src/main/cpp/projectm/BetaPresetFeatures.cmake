@@ -386,7 +386,7 @@ static prjm_eval_function_decl(beta_sound);
 static prjm_eval_function_def_t intrinsic_function_table[] = {]=]
     [=[static prjm_eval_function_def_t intrinsic_function_table[] = {]=]
     [=[static prjm_eval_function_def_t intrinsic_function_table[] = {
-    { "__milkdrop_beta_sound", prjm_eval_func_beta_sound, 2, false, false },]=]
+    { "_snd5", prjm_eval_func_beta_sound, 2, false, false },]=]
     [=[/* Math functions */
 prjm_eval_function_decl(sin)]=]
     [=[static prjm_eval_function_decl(beta_sound)
@@ -405,14 +405,39 @@ prjm_eval_function_decl(sin)]=]
 prjm_eval_function_decl(sin)]=]
 )
 
-patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PresetFileParser.cpp
-    [=[#include <sstream>]=]
+# Rewriting only equation calls keeps a bare variable named sound valid.
+# The same-length intrinsic keeps EquationCode's original column mappings.
+patch_projectm_source(MilkdropPreset src/libprojectM/MilkdropPreset/EquationCode.hpp
+    [=[    void AppendLineBreak();]=]
+    [=[    void AppendLineBreak();
+    void RewriteBetaSoundCalls();]=]
+)
+patch_projectm_source(MilkdropPreset src/libprojectM/MilkdropPreset/EquationCode.cpp
+    [=[#include <utility>]=]
     [=[#include <regex>
-#include <sstream>]=]
-    [=[    return codeStr;]=]
-    [=[    if (shaderCode) return codeStr;
-    static const std::regex soundCall(R"((^|[^a-z0-9_.])sound(?=\s*\())", std::regex::icase);
-    return std::regex_replace(codeStr, soundCall, "$1__milkdrop_beta_sound");]=]
+#include <utility>]=]
+    [=[void EquationCode::AppendLineBreak()]=]
+    [=[void EquationCode::RewriteBetaSoundCalls()
+{
+    static const std::regex soundCall(R"((^|[^a-z0-9_$.])sound(?=(?:\s|/\*[\s\S]*?\*/)*\())", std::regex::icase);
+    m_code = std::regex_replace(m_code, soundCall, "$1_snd5");
+}
+
+void EquationCode::AppendLineBreak()]=]
+)
+projectm_patched_path(MilkdropPreset "${PROJECTM_SOURCE_DIR}/src/libprojectM/MilkdropPreset/EquationCode.hpp" PATCHED_EQUATION_CODE)
+get_filename_component(PATCHED_EQUATION_CODE_DIR "${PATCHED_EQUATION_CODE}" DIRECTORY)
+configure_file("${PATCHED_EQUATION_CODE}" "${PATCHED_EQUATION_CODE_DIR}/MilkdropPreset/EquationCode.hpp" COPYONLY)
+patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PresetFileParser.cpp
+    [=[    return code;
+}
+
+auto PresetFileParser::GetInt]=]
+    [=[    code.RewriteBetaSoundCalls();
+    return code;
+}
+
+auto PresetFileParser::GetInt]=]
 )
 
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropPreset.cpp
@@ -530,18 +555,8 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropPreset
     // y-flip the image for final compositing again]=]
 )
 
-# Pass the full PCM buffers to sound() without changing FrameAudioData's layout.
+# Use the full, unaligned PCM snapshot already attached to the render frame.
 add_configure_dependency("${CMAKE_CURRENT_LIST_DIR}/BetaSound.hpp")
-target_include_directories(Audio PRIVATE "${CMAKE_CURRENT_LIST_DIR}")
-patch_projectm_copy(Audio src/libprojectM/Audio/PCM.cpp
-    [=[#include "Audio/PCM.hpp"]=]
-    [=[#include "Audio/PCM.hpp"
-#include "BetaSound.hpp"]=]
-    [=[    FrameAudioData data{};]=]
-    [=[    FrameAudioData data{};
-    milkdrop::BetaSoundScope::Prepare(m_waveformL, m_waveformR);]=]
-)
-
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropPreset.cpp
     [=[#include "BetaSound.hpp"]=]
     [=[#include "BetaSound.hpp"
@@ -587,6 +602,6 @@ patch_projectm_copy(projectM_main src/libprojectM/ProjectM.cpp
 #include "BetaSound.hpp"]=]
     [=[    auto audioData = m_audioStorage.GetFrameAudioData();]=]
     [=[    auto audioData = m_audioStorage.GetFrameAudioData();
-    milkdrop::BetaSoundScope betaSound;]=]
+    milkdrop::BetaSoundScope betaSound(audioData.shaderAudio);]=]
 )
 

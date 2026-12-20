@@ -1,6 +1,6 @@
 #pragma once
 
-#include <Audio/AudioConstants.hpp>
+#include "ShaderAudioData.hpp"
 #include <Audio/MilkdropFFT.hpp>
 
 #include <algorithm>
@@ -12,17 +12,12 @@ namespace milkdrop {
 
 class BetaSoundScope
 {
-    using Waveform = libprojectM::Audio::WaveformBuffer;
+    using Waveform = decltype(ShaderAudioFrame::waveLeft);
     static constexpr int BinCount = 512;
 
 public:
-    static void Prepare(const Waveform& left, const Waveform& right)
-    {
-        s_left = &left;
-        s_right = &right;
-    }
-
-    BetaSoundScope() : m_left(s_left), m_right(s_right), m_previous(s_active)
+    explicit BetaSoundScope(const ShaderAudioFrame& audio)
+        : m_left(audio.waveLeft), m_right(audio.waveRight), m_previous(s_active)
     {
         s_active = this;
     }
@@ -37,7 +32,7 @@ public:
 
     static double Sum(double first, double last)
     {
-        if (!s_active || !s_active->m_left || !std::isfinite(first) || !std::isfinite(last)) return 0.0;
+        if (!s_active || !std::isfinite(first) || !std::isfinite(last)) return 0.0;
         const int begin = static_cast<int>(std::clamp(std::min(first, last), 0.0, double(BinCount)));
         const int end = static_cast<int>(std::clamp(std::max(first, last), 0.0, double(BinCount)));
         if (begin == end) return 0.0;
@@ -51,11 +46,15 @@ private:
         if (m_ready) return;
 
         // The beta uses 576 samples and 512 equalized stereo FFT bins.
-        static thread_local libprojectM::Audio::MilkdropFFT fft(576, BinCount);
+        static thread_local libprojectM::Audio::MilkdropFFT fft(ShaderWaveSamples, BinCount);
         static thread_local std::vector<float> input, left, right;
-        input.assign(m_left->begin(), m_left->end());
+        // The shader snapshot is unaligned and at unit scale. Restore the legacy
+        // PCM scale before the FFT so preset thresholds retain their meaning.
+        input.resize(ShaderWaveSamples);
+        const auto legacyScale = [](float sample) { return sample * 128.0f; };
+        std::transform(m_left.begin(), m_left.end(), input.begin(), legacyScale);
         fft.TimeToFrequencyDomain(input, left);
-        input.assign(m_right->begin(), m_right->end());
+        std::transform(m_right.begin(), m_right.end(), input.begin(), legacyScale);
         fft.TimeToFrequencyDomain(input, right);
         for (int bin = 0; bin < BinCount; ++bin)
         {
@@ -66,13 +65,11 @@ private:
         m_ready = true;
     }
 
-    const Waveform* m_left;
-    const Waveform* m_right;
+    const Waveform& m_left;
+    const Waveform& m_right;
     BetaSoundScope* m_previous;
     std::array<double, BinCount + 1> m_sums{};
     bool m_ready{false};
-    static inline thread_local const Waveform* s_left = nullptr;
-    static inline thread_local const Waveform* s_right = nullptr;
     static inline thread_local BetaSoundScope* s_active = nullptr;
 };
 

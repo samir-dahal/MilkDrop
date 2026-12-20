@@ -28,7 +28,15 @@ and the [Unreleased changelog](CHANGELOG.md#unreleased---v300-work-in-progress).
 The first-run welcome card explains the gestures and links to BeatDrop Resources, MilkDrop
 MegaPack, and NestDrop's Cream of the Crop. It shows where to put presets, textures, and optional
 BeatDrop `.bdtrans` transitions. The **Tap to show controls** hint appears after permissions.
-Reopen the guide under **Settings → Controls help**.
+Continue to the Wavluent introduction for the portrait dock, landscape controls, and
+appearance options. **Settings → Controls help** provides a separate reference for
+gestures, preset navigation, and playback buttons. The preset title centers while the controls
+are hidden and animates toward the start edge when they reappear. The landscape dock places
+preset controls in two arcs at the lower right, with a solid inner quarter-circle filled with the active theme’s panel color.
+
+The preset equation parser recognizes MilkDrop 1.05 beta `sound()` calls in per-frame
+and custom-wave code. They read the full, unaligned audio window.
+See the [beta preset audio notes](Docs/SHADER_INPUTS.md#milkdrop-105-beta-preset-audio).
 
 ## Building
 

@@ -101,6 +101,8 @@ open class MainActivity : AppCompatActivity() {
     private var headerShown = false
     private lateinit var topUtilitiesMotion: TopUtilitiesMotion
     private var controlsShown = false
+    private var wavluentIntroShowing = false
+    private val presetTitleMotion by lazy { PresetTitleMotion(binding.currentPresetLabel) }
     private var closingPanel = false
     private val settingsCards = mutableListOf<LinearLayout>()
     private var startupHintPending = false
@@ -415,7 +417,11 @@ open class MainActivity : AppCompatActivity() {
             }
         }
         if (!launchedFromAmbientPicker) {
-            if (settings.welcomeCompleted) requestPermissionsThenStartAudio() else showWelcome()
+            when {
+                settings.welcomeCompleted -> requestPermissionsThenStartAudio()
+                savedInstanceState?.getBoolean(STATE_WAVLUENT_INTRO) == true -> showWavluentIntro()
+                else -> showWelcome()
+            }
         }
         loadPresetsInBackground()
     }
@@ -458,16 +464,33 @@ open class MainActivity : AppCompatActivity() {
         section(R.string.welcome_navigate, if (tv) R.string.welcome_navigate_remote else R.string.welcome_navigate_touch,
             R.drawable.ic_preset_list)
         if (!tv) section(R.string.welcome_modes, R.string.welcome_modes_touch, R.drawable.ic_sparkles)
-        card.paragraph(R.string.welcome_add_files)
-        card.paragraph(R.string.welcome_get_packs, links = true)
-        card.paragraph(R.string.welcome_projectm, links = true)
+        if (firstRun) {
+            card.paragraph(R.string.welcome_add_files)
+            card.paragraph(R.string.welcome_get_packs, links = true)
+            card.paragraph(R.string.welcome_projectm, links = true)
+        } else {
+            card.paragraph(if (tv) R.string.controls_help_remote else R.string.controls_help_touch)
+        }
         card.action(getText(if (firstRun) R.string.welcome_open else android.R.string.ok), primary = true) {
             card.dismiss()
-            if (firstRun) {
-                startupHintPending = true
-                settings.welcomeCompleted = true
-                requestPermissionsThenStartAudio()
-            }
+            if (firstRun) showWavluentIntro()
+        }
+        card.show()
+    }
+
+    private fun showWavluentIntro() {
+        wavluentIntroShowing = true
+        val card = MilkDropCard(this, appearance, getText(R.string.wavluent_intro_title))
+        card.setCancelable(false)
+        card.paragraph(R.string.wavluent_intro_look)
+        card.paragraph(R.string.wavluent_intro_controls)
+        card.paragraph(R.string.wavluent_intro_appearance)
+        card.action(getText(R.string.welcome_open), primary = true) {
+            wavluentIntroShowing = false
+            settings.welcomeCompleted = true
+            startupHintPending = true
+            card.dismiss()
+            requestPermissionsThenStartAudio()
         }
         card.show()
     }
@@ -598,6 +621,7 @@ open class MainActivity : AppCompatActivity() {
             outState.putBoolean(STATE_AMBIENT_PICKER, selectingAmbientPreset)
             outState.putString(STATE_PROPOSED_PRESET, proposedAmbientPreset)
         }
+        outState.putBoolean(STATE_WAVLUENT_INTRO, wavluentIntroShowing)
         super.onSaveInstanceState(outState)
     }
 
@@ -817,7 +841,12 @@ open class MainActivity : AppCompatActivity() {
                 SystemClock.uptimeMillis() < presetNameShownUntil))
         val titleLines = if (message == null) 1 else 2
         if (binding.currentPresetLabel.maxLines != titleLines) binding.currentPresetLabel.maxLines = titleLines
-        binding.currentPresetLabel.text = message?.let(::getString) ?: name ?: getString(R.string.preset_none_selected)
+        val title = message?.let(::getString) ?: name ?: getString(R.string.preset_none_selected)
+        if (binding.currentPresetLabel.text.toString() != title) {
+            binding.currentPresetLabel.text = title
+            presetTitleMotion.refreshTitle()
+        }
+        presetTitleMotion.center(!controlsShown, animate = headerShown)
         presetLock.setExpanded(showHeader && controlsShown)
         headerShown = showHeader
         overlays.setVisible(binding.presetHeader, showHeader, OverlayMotion.Edge.TOP)
@@ -2418,6 +2447,7 @@ open class MainActivity : AppCompatActivity() {
     private companion object {
         const val TAG = "MainActivity"
         const val STATE_SETTINGS = "settings_open"
+        const val STATE_WAVLUENT_INTRO = "wavluent_intro_open"
         const val STATE_AMBIENT_PICKER = "ambient_picker_open"
         const val STATE_PROPOSED_PRESET = "ambient_proposed_preset"
         const val SEARCH_DEBOUNCE_MS = 250L

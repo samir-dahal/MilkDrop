@@ -52,6 +52,9 @@ internal class PresetCorner(context: Context) : ViewGroup(context) {
         paint.strokeWidth = context.dp(1).toFloat()
         paint.style = Paint.Style.STROKE
         canvas.drawCircle(width.toFloat(), height.toFloat(), radius, paint)
+        paint.color = appearance.panel
+        paint.style = Paint.Style.FILL
+        canvas.drawCircle(width.toFloat(), height.toFloat(), context.dp(90).toFloat(), paint)
     }
 
     companion object {

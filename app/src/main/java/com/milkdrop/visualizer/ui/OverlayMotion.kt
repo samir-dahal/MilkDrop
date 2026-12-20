@@ -162,3 +162,50 @@ internal class PresetLockMotion(private val button: View) {
         }
     }
 }
+
+/** Moves the title between its start edge and the center of the available header. */
+internal class PresetTitleMotion(private val label: android.widget.TextView) {
+    private var centered = false
+    private var progress = 0f
+    private var animator: ValueAnimator? = null
+
+    init {
+        label.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> place() }
+    }
+
+    fun refreshTitle() = label.doOnPreDraw { place() }
+
+    fun center(value: Boolean, animate: Boolean) {
+        if (centered == value) return
+        centered = value
+        animator?.cancel()
+        val target = if (value) 1f else 0f
+        if (!animate || !label.isLaidOut || !OverlayMotion.animationsEnabled(label.context)) {
+            progress = target
+            place()
+            return
+        }
+        animator = ValueAnimator.ofFloat(progress, target).apply {
+            duration = 180L
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                progress = it.animatedValue as Float
+                place()
+            }
+            start()
+        }
+    }
+
+    private fun place() {
+        val layout = label.layout ?: return
+        if (layout.lineCount == 0) return
+        var left = layout.getLineLeft(0)
+        var right = layout.getLineRight(0)
+        for (line in 1 until layout.lineCount) {
+            left = minOf(left, layout.getLineLeft(line))
+            right = maxOf(right, layout.getLineRight(line))
+        }
+        val textCenter = label.compoundPaddingLeft + (left + right) / 2f
+        label.translationX = (label.width / 2f - textCenter) * progress
+    }
+}

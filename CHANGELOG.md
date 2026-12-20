@@ -7,16 +7,19 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 ### Wavluent interface
 
 - Add a first-run welcome card with gestures, pack download links, and folder setup for
-  presets, textures, and optional BeatDrop `.bdtrans` transitions. Show a tap hint after
-  permissions and make the guide available under **Settings → Controls help**.
-- Show a display-only preset title and an animated lock at the top. Briefly show the
+  presets, textures, and optional BeatDrop `.bdtrans` transitions. Follow it with a
+  Wavluent introduction. Provide a separate reference under **Settings → Controls help**.
+- Center the display-only preset title while controls are hidden and animate it
+  toward the start edge beside the lock when controls appear. Briefly show the
   title during enabled preset transitions. Open the library with **Library** or a swipe
   up, and restore its search, filters, scroll position, and remote focus on return.
 - Slide Settings and the library in and out over the visualizer. Align the Settings
   insets and put live FPS on its own line in Engine information.
 - Keep the full-size portrait playback controls. In landscape, put compact playback
   controls at the lower left and six labeled preset actions in two bottom-right arcs.
-  Extend the circle to the bottom edge while keeping its buttons clear of the navigation
+  Fill the inner quarter-circle with the active theme’s panel color. Extend the outer circle
+  to the bottom edge while keeping
+  its buttons clear of the navigation
   area, FPS, and Cast. Use two rows when space or large text makes the arcs unsuitable.
 - Keep the visible Cast label and open a compact, themed device picker from the
   visualizer. Place the themed FPS badge just to its left and animate the row with
@@ -52,6 +55,8 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 - Carry an active playback grant through short wallpaper and Daydream handoffs.
   Retry stopped readers while an ambient surface remains visible. Clear the
   stereo setting when Android ends the capture session.
+- Fix MilkDrop 1.05 beta `sound()` calls in preset equations and custom-wave code.
+  Evaluate them against the full unaligned audio window and preserve bare `sound` variables.
 - Update projectM and adapt MilkDrop’s preset parser and shader compatibility patches.
 
 ## [2.2.0] - 2026-11-27

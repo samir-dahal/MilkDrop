@@ -44,6 +44,22 @@ These block sizes are not an end-to-end latency measurement. Playback PCM captur
 cannot be promised the same delay as Visualizer snapshots on every device, and neither
 mode guarantees zero latency. Bluetooth speaker latency is a separate part of perceived sync.
 
+## MilkDrop 1.05 beta preset audio
+
+`sound(first, last)` is an equation function that sums magnitudes across a range of
+the 512 equalized spectrum bins. The lower bound is inclusive and the upper bound is
+exclusive. Bounds are clamped to 0–512, and reversed bounds use the same range.
+
+MilkDrop resolves `sound()` in the preset equation parser, including per-frame and
+custom-wave per-point code. The earlier fix updated the audio window, but routed calls
+through the shader-source parser, so the evaluator never received them. Bare variables
+named `sound` remain valid, and shader source keeps its original text.
+
+It uses the latest 576 PCM samples from each channel before display waveform alignment,
+which can shift the waveform and clear its tail. The result averages the two channels'
+magnitudes, so identical mono channels retain the same level. The shader `get_fft()`
+functions below use a separate spectrum and smoothing path.
+
 ## Audio shader functions
 
 | Function | Result |
