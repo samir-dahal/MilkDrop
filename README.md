@@ -31,8 +31,9 @@ BeatDrop `.bdtrans` transitions. The **Tap to show controls** hint appears after
 Continue to the Wavluent introduction for the portrait dock, landscape controls, and
 appearance options. **Settings → Controls help** provides a separate reference for
 gestures, preset navigation, and playback buttons. The preset title centers while the controls
-are hidden and animates toward the start edge when they reappear. The landscape dock places
-preset controls in two arcs at the lower right, with a solid inner quarter-circle filled with the active theme’s panel color.
+are hidden and aligns to the start edge when they reappear. The title alignment and lock
+animate only during a preset-name announcement. The landscape dock places preset controls
+in two arcs at the lower right, with a solid inner quarter-circle in the active theme’s accent color.
 
 The preset equation parser recognizes MilkDrop 1.05 beta `sound()` calls in per-frame
 and custom-wave code. They read the full, unaligned audio window.

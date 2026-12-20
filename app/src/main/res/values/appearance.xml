@@ -32,7 +32,7 @@
     <string name="wavluent_intro_look">Tap the visualizer to reveal softly animated controls. Tap the visualizer again to give the graphics the whole screen. During a preset change, the preset name can briefly appear on its own.</string>
     <string name="wavluent_intro_controls">In portrait, the bottom dock brings preset and playback controls together. In landscape, preset controls curve around the lower-right corner where space allows, with playback controls on the left. Open Library to browse or save your favourites with the heart.</string>
     <string name="wavluent_intro_appearance">Open Settings, then Appearance, to choose a light or dark palette, set custom colors and panel transparency, or turn on High contrast. Settings also has Controls help for gestures and shortcuts.</string>
-    <string name="preset_hold">Hold preset</string>
+    <string name="preset_hold">Lock preset</string>
     <string name="preset_current_state">Current preset</string>
     <string name="welcome_reveal">Show controls</string>
     <string name="controls_hide">Hide controls</string>

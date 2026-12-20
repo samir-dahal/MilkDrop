@@ -136,8 +136,8 @@ internal class PresetLockMotion(private val button: View) {
         button.alpha = 0f
     }
 
-    fun setExpanded(value: Boolean) {
-        if (expanded == value) return
+    fun setExpanded(value: Boolean, animate: Boolean) {
+        if (expanded == value && (animate || animator?.isRunning != true)) return
         expanded = value
         animator?.cancel()
         if (value) button.visibility = View.VISIBLE
@@ -151,7 +151,7 @@ internal class PresetLockMotion(private val button: View) {
             button.visibility = if (size == 0) View.GONE else View.VISIBLE
         }
         val target = if (value) width else 0
-        if (!OverlayMotion.animationsEnabled(button.context) || !button.isAttachedToWindow) {
+        if (!animate || !OverlayMotion.animationsEnabled(button.context) || !button.isAttachedToWindow) {
             resize(target)
             return
         }
@@ -176,7 +176,7 @@ internal class PresetTitleMotion(private val label: android.widget.TextView) {
     fun refreshTitle() = label.doOnPreDraw { place() }
 
     fun center(value: Boolean, animate: Boolean) {
-        if (centered == value) return
+        if (centered == value && (animate || animator?.isRunning != true)) return
         centered = value
         animator?.cancel()
         val target = if (value) 1f else 0f

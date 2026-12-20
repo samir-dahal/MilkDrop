@@ -836,9 +836,11 @@ open class MainActivity : AppCompatActivity() {
         if (controlsShown || panelOpen || !foreground || receivingLive) hideControlsHint.run()
         val name = currentPresetName
         val message = statusMessage
+        val announcingPreset = name != null && message == null && settings.showPresetNameDuringTransitions &&
+            SystemClock.uptimeMillis() < presetNameShownUntil
         val showHeader = foreground && !receivingLive && !launchedFromAmbientPicker && !panelOpen &&
-            (controlsShown || message != null || (name != null && settings.showPresetNameDuringTransitions &&
-                SystemClock.uptimeMillis() < presetNameShownUntil))
+            (controlsShown || message != null || announcingPreset)
+        val animateHeaderControls = announcingPreset && headerShown && showHeader
         val titleLines = if (message == null) 1 else 2
         if (binding.currentPresetLabel.maxLines != titleLines) binding.currentPresetLabel.maxLines = titleLines
         val title = message?.let(::getString) ?: name ?: getString(R.string.preset_none_selected)
@@ -846,8 +848,8 @@ open class MainActivity : AppCompatActivity() {
             binding.currentPresetLabel.text = title
             presetTitleMotion.refreshTitle()
         }
-        presetTitleMotion.center(!controlsShown, animate = headerShown)
-        presetLock.setExpanded(showHeader && controlsShown)
+        presetTitleMotion.center(!controlsShown, animate = animateHeaderControls)
+        presetLock.setExpanded(showHeader && controlsShown, animate = animateHeaderControls)
         headerShown = showHeader
         overlays.setVisible(binding.presetHeader, showHeader, OverlayMotion.Edge.TOP)
         topUtilitiesMotion.moveBelow(if (showHeader) maxOf(binding.presetHeader.height, dp(48)) else 0)
