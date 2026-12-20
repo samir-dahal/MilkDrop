@@ -44,6 +44,11 @@ The preset equation parser recognizes MilkDrop 1.05 beta `sound()` calls in per-
 and custom-wave code. They read the full, unaligned audio window.
 See the [beta preset audio notes](Docs/SHADER_INPUTS.md#milkdrop-105-beta-preset-audio).
 
+The shader translator keeps function calls in brace initializers and applies scalar
+addition and subtraction to every matrix element. These fixes address warp shader
+fallbacks in the ORB Planetary Alignment presets and MilkDrop2077.R148.
+See the [shader translation notes](Docs/SHADER_FUNCTIONS.md#hlsl-translation-behavior).
+
 ## Building
 
 Requires Android SDK with NDK `27.0.12077973` and CMake `3.22.1` installed. Use JDK 17,
@@ -346,10 +351,11 @@ Auto requires microphone permission. It pauses capture while the app is in the b
 and resumes automatically when you return. Your selected audio mode is saved across launches.
 
 **Settings → Appearance → Colors and contrast** offers Mint, Sky, Amber, and Lilac.
-BeatDrop, Yandere (Una), and Sirius each have dark and light variants. The Sirius
-palettes pair deep golden yellow with sky blue in dark mode, and sun yellow with
-a deeper scarf blue in light mode. Dropdown text follows the active palette so
-options stay readable on light and dark panels.
+BeatDrop, Yandere (Una), The Pink Thing, and Sirius each have dark and light variants.
+The Pink Thing uses the BeatDrop transition editor palette, with charcoal and bright
+pink in dark mode and blush and deep rose in light mode. Sirius pairs yellow-toned
+panels with scarf-blue accents. Yandere (Una) pairs muted plum and lavender.
+Dropdown text follows the active palette so options stay readable on light and dark panels.
 
 **Custom colors** is last in the palette menu. Use the hue, saturation, and brightness
 sliders or hex input to set the accent and panel color. **Panel transparency** goes up to

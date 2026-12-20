@@ -159,16 +159,17 @@ internal data class Appearance(
         const val CUSTOM = 4
         const val DEFAULT_TRANSPARENCY = 16
         const val MAX_TRANSPARENCY = 80
-        const val LAST_PALETTE = 10
+        const val LAST_PALETTE = 12
         // Display order can change independently of the IDs stored in preferences.
-        val paletteOrder = listOf(0, 1, 2, 3, 5, 7, 6, 8, 9, 10, CUSTOM)
+        val paletteOrder = listOf(0, 1, 2, 3, 5, 7, 6, 8, 11, 12, 9, 10, CUSTOM)
         private val panels = intArrayOf(0xff1b222b.toInt(), 0xff172332.toInt(), 0xff28221e.toInt(),
-            0xff271d30.toInt(), 0xff1b222b.toInt(), 0xff1c132d.toInt(), 0xff23182b.toInt(),
+            0xff271d30.toInt(), 0xff1b222b.toInt(), 0xff1c132d.toInt(), 0xff251b2b.toInt(),
             // Sirius keeps the render's golden-yellow and scarf-blue hues in both variants.
-            0xffeae4f6.toInt(), 0xffd5cbdc.toInt(), 0xff514019.toInt(), 0xffffe890.toInt())
+            0xffeae4f6.toInt(), 0xffe5dce9.toInt(), 0xff43330f.toInt(), 0xffffe7a0.toInt(),
+            0xff19161d.toInt(), 0xffffe6f1.toInt())
         val accents = intArrayOf(0xff80e0c1.toInt(), 0xff8ac8ff.toInt(), 0xffffce82.toInt(), 0xffd9b4ff.toInt(),
-            0xff80e0c1.toInt(), 0xffb991ff.toInt(), 0xffff86b5.toInt(), 0xff5a25a7.toInt(), 0xff663779.toInt(),
-            0xff9cd5ff.toInt(), 0xff286391.toInt())
+            0xff80e0c1.toInt(), 0xffb991ff.toInt(), 0xffcf9adb.toInt(), 0xff5a25a7.toInt(), 0xff734287.toInt(),
+            0xff9ed6f7.toInt(), 0xff245b85.toInt(), 0xffff69aa.toInt(), 0xffa7185b.toInt())
     }
 }
 

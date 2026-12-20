@@ -30,8 +30,10 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   visualizer. Place the themed FPS badge just to its left and animate the row with
   the preset title and Cast visibility.
 - Name the built-in palettes Mint, Sky, Amber, and Lilac. Add dark and light BeatDrop,
-  Yandere (Una), and Sirius palettes. Both Sirius variants use yellow-toned panels
-  and blue accents. Apply palette-aware text colors to Settings dropdowns,
+  Yandere (Una), Sirius, and The Pink Thing palettes. The Pink Thing uses the BeatDrop
+  transition editor colors. Refine Sirius with golden-yellow panels and scarf-blue
+  accents, and soften Yandere (Una) with muted plum and lavender.
+- Apply palette-aware text colors to Settings dropdowns,
   including the frame-rate menu. Put **Custom colors** last with accent and panel
   color pickers, hex input, and up to 80% panel transparency. Keep the dialog opaque
   and show the selected transparency in a separate sample. Provide contrast backing
@@ -62,6 +64,10 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   stereo setting when Android ends the capture session.
 - Fix MilkDrop 1.05 beta `sound()` calls in preset equations and custom-wave code.
   Evaluate them against the full unaligned audio window and preserve bare `sound` variables.
+- Keep shader helper calls in every element of brace initializers so the ORB
+  Planetary Alignment presets and MilkDrop2077.R148 can compile their warp shaders.
+  Preserve component-wise scalar addition and subtraction on HLSL matrices,
+  including the ORB warp rotation adjustment.
 - Update projectM and adapt MilkDrop’s preset parser and shader compatibility patches.
 
 ## [2.2.0] - 2026-11-27

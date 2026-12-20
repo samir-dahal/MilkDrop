@@ -58,6 +58,13 @@ Use one scrollable layout with a persistent header and clear group labels.
 | Displays | Cast and wireless display |
 | Wallpaper & screensaver | System launch actions, Single Visual Mode, and selected preset |
 
+**Colors and contrast** offers both variants of The Pink Thing from the BeatDrop
+transition editor. The dark variant uses charcoal with a bright pink accent.
+The light variant uses blush with a deep rose accent. Sirius uses golden ochre
+with a light scarf-blue accent in dark mode and pale sun yellow with a deeper
+blue accent in light mode. Yandere (Una) uses deep plum with a muted lavender
+accent in dark mode and pale lavender with a muted plum accent in light mode.
+
 Show the current value beside rows that open a picker. Keep switches for on or off settings and the existing Android capture consent flow. Put engine diagnostics at the end. Use this same screen from Live Wallpaper and Daydream, opening at the top on a black background.
 
 ## Accessibility checks

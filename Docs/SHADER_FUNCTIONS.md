@@ -45,6 +45,22 @@ Explicit LOD and bias use the mip levels actually present in the source texture.
 Derivative functions and gradient-based sampling run in fragment shaders; results
 inside divergent branches can vary by GPU, as with DirectX shaders.
 
+## HLSL translation behavior
+
+The translator visits every expression in a brace initializer. Shader helper
+functions used after the first element stay in the generated GLSL, including
+the `sin()` helper in rotation-matrix initializers. A missing helper previously
+caused the affected warp shader to fail compilation and fall back.
+
+Adding or subtracting a scalar adjusts every element of an HLSL matrix. The
+generated GLSL preserves the scalar operand for these operations and their
+compound assignments.
+
+Host checks compiled and linked both warp and composite stages for
+`ORB - Planetary Alignment`, `ORB - Planetary Alignment Acid Burn`,
+`ORB - Planetary Alignment vs. Martin - sparky caleidoscope`, and
+`MilkDrop2077.R148`. On-device rendering parity with BeatDrop is still unverified.
+
 Compatibility checks use temporary native shader fixtures outside the tracked sources.
 Successful compilation alone does not establish identical rendering across DirectX and
 OpenGL ES: input audio, textures, animation time, render dimensions and GPU behavior

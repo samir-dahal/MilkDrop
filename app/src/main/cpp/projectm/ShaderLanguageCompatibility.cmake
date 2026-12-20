@@ -1,3 +1,41 @@
+# Brace initializers store their elements in a linked expression list.
+# Visit every element so pruning retains functions called after the first one.
+patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLTree.cpp
+    [=[    /*do {
+        VisitExpression(node->assignment);
+        node = node->nextDeclaration;
+    } while (node);*/
+    if (node->assignment != NULL) {
+        VisitExpression(node->assignment);
+    }]=]
+    [=[    for (auto* element = node->assignment; element; element = element->nextExpression)
+    {
+        VisitExpression(element);
+    }]=]
+)
+
+# HLSL applies scalar addition and subtraction to every matrix element.
+# GLSL has the same operators, but casting that scalar to matN fills only the diagonal.
+patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
+    [=[            if ((m_version == Version_110 || m_version == Version_120 || m_version == Version_100_ES) && binaryExpression->binaryOp == HLSLBinaryOp_Mod) {]=]
+    [=[            if (IsMatrixType(binaryExpression->expressionType.baseType))
+            {
+                if (binaryExpression->binaryOp == HLSLBinaryOp_Add ||
+                    binaryExpression->binaryOp == HLSLBinaryOp_Sub)
+                {
+                    if (IsScalarType(binaryExpression->expression1->expressionType)) dstType1 = &kFloatType;
+                    if (IsScalarType(binaryExpression->expression2->expressionType)) dstType2 = &kFloatType;
+                }
+                else if ((binaryExpression->binaryOp == HLSLBinaryOp_AddAssign ||
+                          binaryExpression->binaryOp == HLSLBinaryOp_SubAssign) &&
+                         IsScalarType(binaryExpression->expression2->expressionType))
+                {
+                    dstType2 = &kFloatType;
+                }
+            }
+            if ((m_version == Version_110 || m_version == Version_120 || m_version == Version_100_ES) && binaryExpression->binaryOp == HLSLBinaryOp_Mod) {]=]
+)
+
 include(${CMAKE_CURRENT_LIST_DIR}/ShaderRemainderAssignment.cmake)
 
 # Disabled effects in legacy presets can divide a zero strength by a zero
