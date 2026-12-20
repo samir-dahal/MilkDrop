@@ -11,7 +11,9 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   Wavluent introduction. Provide a separate reference under **Settings → Controls help**.
 - Center the display-only preset title while controls are hidden and align it to
   the start edge when they appear. Animate the alignment and lock only during a
-  preset-name announcement. Open the library with **Library** or a swipe
+  preset-name announcement. When there is no announcement, keep the title and lock in
+  place until the header is fully hidden. Rename the button from **Hold preset** to
+  **Lock preset**. Open the library with **Library** or a swipe
   up, and restore its search, filters, scroll position, and remote focus on return.
 - Slide Settings and the library in and out over the visualizer. Align the Settings
   insets and put live FPS on its own line in Engine information.

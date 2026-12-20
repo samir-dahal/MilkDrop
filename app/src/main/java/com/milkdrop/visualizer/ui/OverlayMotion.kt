@@ -136,21 +136,23 @@ internal class PresetLockMotion(private val button: View) {
         button.alpha = 0f
     }
 
+    fun stop() { animator?.cancel() }
+
     fun setExpanded(value: Boolean, animate: Boolean) {
-        if (expanded == value && (animate || animator?.isRunning != true)) return
+        val width = button.context.dp(48)
+        val target = if (value) width else 0
+        if (expanded == value && (button.layoutParams.width == target || (animate && animator?.isRunning == true))) return
         expanded = value
         animator?.cancel()
         if (value) button.visibility = View.VISIBLE
         button.importantForAccessibility = if (value) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             else View.IMPORTANT_FOR_ACCESSIBILITY_NO
         button.isEnabled = value
-        val width = button.context.dp(48)
         fun resize(size: Int) {
             button.layoutParams = button.layoutParams.apply { this.width = size }
             button.alpha = size / width.toFloat()
             button.visibility = if (size == 0) View.GONE else View.VISIBLE
         }
-        val target = if (value) width else 0
         if (!animate || !OverlayMotion.animationsEnabled(button.context) || !button.isAttachedToWindow) {
             resize(target)
             return
@@ -175,11 +177,13 @@ internal class PresetTitleMotion(private val label: android.widget.TextView) {
 
     fun refreshTitle() = label.doOnPreDraw { place() }
 
+    fun stop() { animator?.cancel() }
+
     fun center(value: Boolean, animate: Boolean) {
-        if (centered == value && (animate || animator?.isRunning != true)) return
+        val target = if (value) 1f else 0f
+        if (centered == value && (progress == target || (animate && animator?.isRunning == true))) return
         centered = value
         animator?.cancel()
-        val target = if (value) 1f else 0f
         if (!animate || !label.isLaidOut || !OverlayMotion.animationsEnabled(label.context)) {
             progress = target
             place()

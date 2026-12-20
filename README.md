@@ -32,7 +32,9 @@ Continue to the Wavluent introduction for the portrait dock, landscape controls,
 appearance options. **Settings → Controls help** provides a separate reference for
 gestures, preset navigation, and playback buttons. The preset title centers while the controls
 are hidden and aligns to the start edge when they reappear. The title alignment and lock
-animate only during a preset-name announcement. The landscape dock places preset controls
+animate only during a preset-name announcement. Otherwise, when you hide the controls,
+the title and **Lock preset** button stay in place until the header finishes sliding out.
+The landscape dock places preset controls
 in two arcs at the lower right, with a solid inner quarter-circle in the active theme’s accent color.
 
 The preset equation parser recognizes MilkDrop 1.05 beta `sound()` calls in per-frame

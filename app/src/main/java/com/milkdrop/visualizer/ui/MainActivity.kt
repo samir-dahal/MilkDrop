@@ -848,10 +848,23 @@ open class MainActivity : AppCompatActivity() {
             binding.currentPresetLabel.text = title
             presetTitleMotion.refreshTitle()
         }
-        presetTitleMotion.center(!controlsShown, animate = animateHeaderControls)
-        presetLock.setExpanded(showHeader && controlsShown, animate = animateHeaderControls)
+        fun resetHiddenHeader() {
+            presetTitleMotion.center(!controlsShown, animate = false)
+            presetLock.setExpanded(false, animate = false)
+        }
+        if (showHeader) {
+            presetTitleMotion.center(!controlsShown, animate = animateHeaderControls)
+            presetLock.setExpanded(controlsShown, animate = animateHeaderControls)
+        } else if (headerShown) {
+            presetTitleMotion.stop()
+            presetLock.stop()
+        } else if (binding.presetHeader.visibility == View.GONE) {
+            resetHiddenHeader()
+        }
         headerShown = showHeader
-        overlays.setVisible(binding.presetHeader, showHeader, OverlayMotion.Edge.TOP)
+        overlays.setVisible(binding.presetHeader, showHeader, OverlayMotion.Edge.TOP) {
+            if (!showHeader) resetHiddenHeader()
+        }
         topUtilitiesMotion.moveBelow(if (showHeader) maxOf(binding.presetHeader.height, dp(48)) else 0)
     }
 
