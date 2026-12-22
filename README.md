@@ -23,8 +23,9 @@ textures loaded from external storage. Not intended for Play Store distribution.
 
 The standard v3.0.0 sideload build is a single universal APK for Android 5.0 and
 newer. It includes ARM64, 32-bit ARM, x86, and x86-64, with ExoPlayer, LibVLC, and
-Android MediaPlayer. The current APK is about 84 MiB, mostly from bundling LibVLC
-for all four architectures. See the [v3 sideload build instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
+Android MediaPlayer. The signed, optimized WIP APK is **81.32 MiB**, down from
+**84.20 MiB** after lossless ZIP recompression. It includes the same app files
+and native libraries. See the [v3 sideload build instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
 
 Real-time track titles, artist names, and album artwork are temporarily removed.
 The APK omits the notification listener, and the previous, play/pause, and next

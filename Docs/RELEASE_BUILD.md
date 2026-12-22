@@ -176,14 +176,26 @@ Build and lint the signed universal APK from PowerShell:
 
 Gradle writes one APK to `app/build/outputs/apk/release/app-release.apk`. It includes
 `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`. It bundles LibVLC alongside
-Media3 ExoPlayer and can use Android MediaPlayer. The current build is about
-84 MiB. Most of that size comes from the four native LibVLC libraries.
+Media3 ExoPlayer and can use Android MediaPlayer. The measured Gradle output is
+**84.20 MiB**, mostly from the four native LibVLC libraries.
 
 The APK supports Android 5.0 and newer and keeps the existing application ID. A
 matching signing key allows an in-place update from a lower version code. The WIP
 build uses the local Android debug key. Track titles, artist names, and artwork
 are temporarily removed, and the manifest omits Notification Access in all builds.
 The playback buttons, Live Wallpaper, Daydream, and touch gestures remain available.
+
+### Optimized universal test APK
+
+`MilkDrop-v3-WIP-Universal-Optimized.apk` is **81.32 MiB**, a 3.4% reduction from
+the measured Gradle output. This test artifact was produced after the Gradle
+build by losslessly recompressing its ZIP entries, aligning the archive, and
+signing it again with the same test key. The build command above produces the
+standard Gradle package.
+
+All 775 payload entries matched the original byte for byte. The optimized APK
+passed signature and alignment checks and retains LibVLC on all four
+architectures and the Android 5.0 minimum.
 
 ### Optional smaller builds
 

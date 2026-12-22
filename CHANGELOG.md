@@ -82,6 +82,9 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 - Package ARM64, 32-bit ARM, x86, and x86-64 in one standard v3 sideload APK with
   LibVLC, ExoPlayer, and Android MediaPlayer. Keep Android 5.0 as the minimum.
   Single-architecture and compact builds are available through optional build flags.
+- Reduce the signed universal WIP APK from 84.20 MiB to 81.32 MiB with lossless
+  ZIP recompression. Verify that the app payload is byte-for-byte identical,
+  including the LibVLC libraries for all four architectures.
 - Add Live Wallpaper and an interactive Daydream screensaver, including a shared
   single-preset picker and shared audio, graphics, and frame-rate limits. Hide the
   FPS counter on both ambient surfaces and its toggle and readout in their Settings.
