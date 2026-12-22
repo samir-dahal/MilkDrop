@@ -7,7 +7,9 @@ textures use the same folder and naming rules.
 
 ## Choose a video decoder
 
-Open **Settings** and find **Video texture decoder** after **Quality**.
+Open **Settings** and find **Video texture decoder** after **Quality**. These
+choices are included in the standard universal APK, which bundles LibVLC for
+all four supported CPU architectures.
 
 | Option | Behavior |
 | --- | --- |
@@ -15,6 +17,9 @@ Open **Settings** and find **Video texture decoder** after **Quality**.
 | ExoPlayer | Prioritizes Media3 ExoPlayer, which uses Android's available video decoders. |
 | LibVLC | Prioritizes the bundled VideoLAN decoder. Useful for older containers and streams. |
 | Android MediaPlayer | Prioritizes Android's built-in player. Format support varies by device. |
+
+The compact APK offers ExoPlayer and Android MediaPlayer in that order. Formats that
+need LibVLC require the standard APK.
 
 An explicit choice is tried first, followed by the remaining decoders in Automatic
 order. None requires a separate app. Video plays silently and loops. MilkDrop
@@ -35,7 +40,7 @@ Files need a decodable, unprotected video stream. Raw YUV also needs frame param
 ## When a texture fails
 
 MilkDrop tries the other video decoders if the first decoder reports an error or
-fails to deliver a frame. If all three attempts fail, it may try one random video
+fails to deliver a frame. If all available decoders fail, it may try one random video
 from the same folder. A failed GIF can try up to two other GIF files from its
 folder. If no usable replacement is available, the texture can be blank or missing.
 The app leaves the preset and texture files untouched.

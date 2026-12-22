@@ -265,50 +265,6 @@
                 android:gravity="center">
 
                 <LinearLayout
-                    android:id="@+id/trackInfo"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginBottom="6dp"
-                    android:gravity="center"
-                    android:orientation="horizontal"
-                    android:visibility="gone">
-
-                    <ImageView
-                        android:id="@+id/trackArtwork"
-                        android:layout_width="42dp"
-                        android:layout_height="42dp"
-                        android:layout_marginEnd="10dp"
-                        android:importantForAccessibility="no"
-                        android:scaleType="fitCenter" />
-
-                    <LinearLayout
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/trackTitle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:textColor="@color/overlay_content"
-                            android:textSize="15sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/trackArtist"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:ellipsize="end"
-                            android:maxLines="1"
-                            android:textColor="@color/overlay_content_secondary"
-                            android:textSize="13sp" />
-
-                    </LinearLayout>
-                </LinearLayout>
-
-                <LinearLayout
                     android:id="@+id/mediaControls"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
@@ -808,37 +764,6 @@
                     android:textSize="13sp" />
 
                 <Button android:id="@+id/btnControlsHelp" style="@style/SettingsNavigationRow" android:text="@string/controls_help" />
-
-                <TextView
-                    android:id="@+id/trackInfoSettingsHeading"
-                    style="@style/SettingLabel"
-                    android:text="@string/settings_music_controls" />
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchTrackInfo"
-                    android:saveEnabled="false"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="@string/setting_track_info"
-                    android:textColor="@color/toggle_content"
-                    android:textSize="16sp" />
-
-                <androidx.appcompat.widget.SwitchCompat
-                    android:id="@+id/switchAlbumArt"
-                    android:saveEnabled="false"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:minHeight="48dp"
-                    android:text="@string/setting_album_art"
-                    android:textColor="@color/toggle_content"
-                    android:textSize="16sp" />
-
-                <Button
-                    android:id="@+id/btnMediaAccess"
-                    style="@style/SettingAction"
-                    android:text="@string/media_access_title"
-                    android:visibility="gone" />
 
                 <TextView android:id="@+id/appearanceSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/appearance_title" />
 

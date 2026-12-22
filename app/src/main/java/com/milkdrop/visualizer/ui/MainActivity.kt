@@ -58,8 +58,6 @@ import com.milkdrop.visualizer.BuildConfig
 import com.milkdrop.visualizer.audio.AudioDeviceInformation
 import com.milkdrop.visualizer.audio.AudioCaptureManager
 import com.milkdrop.visualizer.audio.AudioInput
-import com.milkdrop.visualizer.audio.NowPlaying
-import com.milkdrop.visualizer.audio.NowPlayingMonitor
 import com.milkdrop.visualizer.audio.PlaybackAudioAccess
 import com.milkdrop.visualizer.ambient.AmbientAudio
 import com.milkdrop.visualizer.ambient.MilkDropWallpaperService
@@ -78,7 +76,6 @@ import com.milkdrop.visualizer.render.MilkDropSurfaceView
 import com.milkdrop.visualizer.render.GraphicsSupport
 import com.milkdrop.visualizer.render.HdrCalibration
 import com.milkdrop.visualizer.render.supportsMilkDropHdr
-import com.milkdrop.visualizer.render.TrackOverlay
 import com.milkdrop.visualizer.render.VisualTouchInput
 import com.milkdrop.visualizer.settings.AppSettings
 import com.milkdrop.visualizer.settings.AudioTuning
@@ -138,10 +135,6 @@ open class MainActivity : AppCompatActivity() {
     private var tvReceiver: DirectCastReceiver? = null
     private var receivingLive = false
     private val audioDeviceInformation by lazy { AudioDeviceInformation(this) }
-    private val nowPlayingMonitor by lazy { NowPlayingMonitor(this, ::onTrackChanged) }
-    private var nowPlaying: NowPlaying? = null
-    private var trackOverlayPending = false
-    private var trackOverlayAllowed = false
     private var selectingAmbientPreset = false
     private var proposedAmbientPreset: String? = null
     private var ambientSelectionReturnView: View? = null
@@ -606,7 +599,7 @@ open class MainActivity : AppCompatActivity() {
         binding.castStatus.background = value.readableSheet(this)
         binding.fpsBadge.background = value.readableSheet(this)
         binding.presetHeader.background = value.readableSheet(this, 24)
-        listOf(binding.settingsToolbar, binding.trackInfo, binding.libraryHeading, binding.playlistResultsStatus,
+        listOf(binding.settingsToolbar, binding.libraryHeading, binding.playlistResultsStatus,
             binding.playlistSearchField.parent as View, binding.wallpaperSelectionBar).forEach {
             it.background = value.readabilityBackdrop(this)
         }
@@ -710,17 +703,17 @@ open class MainActivity : AppCompatActivity() {
         binding.switchSwipeGestures.isChecked = settings.swipeGesturesEnabled
         binding.switchScreenDependentRendering.isChecked = settings.screenDependentRendering
         binding.switchShowFps.isChecked = settings.showFps
-        binding.switchTrackInfo.isChecked = settings.showTrackInfo
-        binding.switchAlbumArt.isChecked = settings.showAlbumArt
-        binding.switchAlbumArt.isEnabled = settings.showTrackInfo
         configureTimingSpinner(binding.spinnerTouchMode, R.array.touch_mode_options, settings.touchMode.ordinal)
         configureTimingSpinner(binding.spinnerPresetDuration, R.array.preset_duration_options, presetDurationIndex)
         configureTimingSpinner(binding.spinnerAdditionalRandom, R.array.additional_random_options, additionalRandomIndex)
         configureTimingSpinner(binding.spinnerTransitionTime, R.array.transition_time_options, transitionTimeIndex)
         updateFrameRateOptions()
         configureTimingSpinner(binding.spinnerQuality, R.array.quality_options, qualityIndex)
-        configureTimingSpinner(binding.spinnerVideoTextureDecoder, R.array.video_texture_decoders,
-            settings.videoTextureDecoder.ordinal)
+        val decoderLabels = resources.getTextArray(R.array.video_texture_decoders)
+        binding.spinnerVideoTextureDecoder.adapter = settingsDropdown(
+            VideoTextureDecoder.options.map { decoderLabels[it.ordinal] },
+        )
+        binding.spinnerVideoTextureDecoder.setSelection(VideoTextureDecoder.options.indexOf(settings.videoTextureDecoder))
         binding.sliderMeshSizeX.progress = settings.meshColumns - MESH_SIZE_MIN
         binding.sliderMeshSizeY.progress = settings.meshRows - MESH_SIZE_MIN
         binding.inputMeshSizeX.setText(settings.meshColumns.toString())
@@ -959,35 +952,6 @@ open class MainActivity : AppCompatActivity() {
         val fpsShowing = visualShowing && settings.showFps
         if (fpsShowing) updateFpsReading()
         overlays.setVisible(binding.fpsBadge, fpsShowing, OverlayMotion.Edge.FADE)
-
-        val allowTrack = visualShowing && settings.showTrackInfo
-        if (!allowTrack && trackOverlayAllowed) surfaceView.milkDropRenderer.setTrackOverlay(null)
-        trackOverlayAllowed = allowTrack
-        if (allowTrack && trackOverlayPending) {
-            trackOverlayPending = false
-            nowPlaying?.let {
-                val bitmap = runCatching { TrackOverlay.create(it) }.getOrElse { e ->
-                    Log.w(TAG, "Unable to draw the track overlay", e)
-                    null
-                }
-                surfaceView.milkDropRenderer.setTrackOverlay(bitmap)
-            }
-        }
-    }
-
-    private fun onTrackChanged(track: NowPlaying?) {
-        if (track == null && nowPlaying == null || track != null && nowPlaying?.matches(track) == true) return
-        nowPlaying = track
-        trackOverlayPending = track != null
-        if (track == null) surfaceView.milkDropRenderer.setTrackOverlay(null)
-        binding.trackInfo.isVisible = track != null && settings.showTrackInfo
-        binding.trackTitle.text = track?.title
-        binding.trackTitle.isVisible = track?.title != null
-        binding.trackArtist.text = track?.artist
-        binding.trackArtist.isVisible = track?.artist != null
-        binding.trackArtwork.setImageBitmap(track?.artwork)
-        binding.trackArtwork.isVisible = track?.artwork != null
-        updateScreenOverlays()
     }
 
     private fun updateCastButton() {
@@ -1201,7 +1165,6 @@ open class MainActivity : AppCompatActivity() {
                 binding.controlRows.addView(media, LinearLayout.LayoutParams(-1, -2))
                 media.setPadding(0, 0, 0, 0)
             }
-            binding.trackInfo.updateLayoutParams<LinearLayout.LayoutParams> { width = if (split) dp(192) else -1 }
         }
         if (!split) arrangePresetCorner(false)
         val compactMedia = landscape || isTelevision()
@@ -1295,7 +1258,6 @@ open class MainActivity : AppCompatActivity() {
         }
         updatingControls = false
         updateWallpaperSettings()
-        syncTrackInfoSettings()
         updateTopLabel()
         binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
         if (binding.settingsSheet.isVisible) refreshSettingsInfo.run()
@@ -1394,7 +1356,6 @@ open class MainActivity : AppCompatActivity() {
         if (graphicsBlocked) return
         foreground = false
         updateCastButton()
-        if (BuildConfig.HAS_NOTIFICATION_ACCESS) nowPlayingMonitor.stop()
         updateScreenOverlays()
         binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
         (binding.castButtonIcon.drawable as? Animatable)?.stop()
@@ -1604,7 +1565,7 @@ open class MainActivity : AppCompatActivity() {
         listOf(binding.switchAutoAdvance, binding.switchBeatCuts, binding.switchPresetNameDuringTransitions,
             binding.switchFilterPresetProfanity,
             binding.switchScreenDependentRendering, binding.switchShowFps, binding.switchStereoInternalAudio,
-            binding.switchTrackInfo, binding.switchAlbumArt, binding.switchSingleVisual,
+            binding.switchSingleVisual,
             binding.switchSwipeGestures, binding.resetAudioSensitivity,
             binding.resetFftShaderScaling, binding.resetFftShaderNoiseFloor,
             binding.sliderMeshSizeX, binding.sliderMeshSizeY, binding.inputMeshSizeX, binding.inputMeshSizeY,
@@ -1657,7 +1618,6 @@ open class MainActivity : AppCompatActivity() {
                 touchInput.endGesture()
             }
         }
-        setupTrackInfoSettings()
         setupWallpaperSettings()
         binding.switchAutoAdvance.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener
@@ -1696,7 +1656,7 @@ open class MainActivity : AppCompatActivity() {
         }
         updateFrameRateOptions()
         binding.spinnerVideoTextureDecoder.onUserSelection { index ->
-            val decoder = VideoTextureDecoder.entries[index]
+            val decoder = VideoTextureDecoder.options[index]
             settings.videoTextureDecoder = decoder
             AnimatedPresetTexture.preferredDecoder = decoder
         }
@@ -1834,56 +1794,6 @@ open class MainActivity : AppCompatActivity() {
         card.show()
         card.window?.setGravity(android.view.Gravity.BOTTOM)
         card.window?.setDimAmount(0f)
-    }
-
-    private fun setupTrackInfoSettings() {
-        if (!BuildConfig.HAS_NOTIFICATION_ACCESS) {
-            binding.trackInfoSettingsHeading.isVisible = false
-            binding.switchTrackInfo.isVisible = false
-            binding.switchAlbumArt.isVisible = false
-            return
-        }
-        binding.switchTrackInfo.setOnCheckedChangeListener { _, checked ->
-            if (updatingControls) return@setOnCheckedChangeListener
-            settings.showTrackInfo = checked
-            syncTrackInfoSettings()
-            if (checked && !nowPlayingMonitor.hasAccess()) {
-                AlertDialog.Builder(this).setTitle(R.string.media_access_title)
-                    .setMessage(R.string.media_access_message)
-                    .setNegativeButton(android.R.string.cancel, null)
-                    .setPositiveButton(R.string.media_access_open_settings) { _, _ -> openMediaAccessSettings() }
-                    .show()
-            }
-        }
-        binding.switchAlbumArt.setOnCheckedChangeListener { _, checked ->
-            if (updatingControls) return@setOnCheckedChangeListener
-            settings.showAlbumArt = checked
-            syncTrackInfoSettings()
-        }
-        binding.btnMediaAccess.setOnClickListener { openMediaAccessSettings() }
-    }
-
-    private fun syncTrackInfoSettings() {
-        if (!BuildConfig.HAS_NOTIFICATION_ACCESS) return
-        updatingControls = true
-        binding.switchTrackInfo.isChecked = settings.showTrackInfo
-        binding.switchAlbumArt.isChecked = settings.showAlbumArt
-        binding.switchAlbumArt.isEnabled = settings.showTrackInfo
-        updatingControls = false
-        binding.btnMediaAccess.isVisible = settings.showTrackInfo && !nowPlayingMonitor.hasAccess()
-        if (settings.showTrackInfo && foreground && !launchedFromAmbientPicker) {
-            nowPlayingMonitor.start(settings.showAlbumArt)
-        } else {
-            nowPlayingMonitor.stop()
-            onTrackChanged(null)
-        }
-    }
-
-    private fun openMediaAccessSettings() {
-        // The listener settings action was present on Android 5.0 before it was a public constant.
-        if (!tryOpenSystemSettings(Intent("android.settings.ACTION_NOTIFICATION_LISTENER_SETTINGS"))) {
-            Toast.makeText(this, R.string.media_access_unavailable, Toast.LENGTH_LONG).show()
-        }
     }
 
     private fun setupWallpaperSettings() {

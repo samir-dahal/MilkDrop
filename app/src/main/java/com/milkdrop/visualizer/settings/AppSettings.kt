@@ -83,14 +83,6 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean("show_fps", false)
         set(value) = prefs.edit().putBoolean("show_fps", value).apply()
 
-    var showTrackInfo: Boolean
-        get() = prefs.getBoolean("show_track_info", false)
-        set(value) = prefs.edit().putBoolean("show_track_info", value).apply()
-
-    var showAlbumArt: Boolean
-        get() = prefs.getBoolean("show_album_art", true)
-        set(value) = prefs.edit().putBoolean("show_album_art", value).apply()
-
     val ambientPresetPath: String?
         get() = prefs.getString("ambient_preset_path", null)
 
@@ -105,7 +97,7 @@ class AppSettings(context: Context) {
     }
 
     internal var videoTextureDecoder: VideoTextureDecoder
-        get() = VideoTextureDecoder.entries.firstOrNull { it.name == prefs.getString("video_texture_decoder", null) }
+        get() = VideoTextureDecoder.options.firstOrNull { it.name == prefs.getString("video_texture_decoder", null) }
             ?: VideoTextureDecoder.AUTOMATIC
         set(value) = prefs.edit().putString("video_texture_decoder", value.name).apply()
 

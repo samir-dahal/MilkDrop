@@ -35,6 +35,12 @@ require(castReceiverAppId.isEmpty() || castReceiverAppId.matches(Regex("[0-9A-F]
 }
 val sideloadBuild = providers.gradleProperty("milkdropSideload").orNull == "true"
 val sideloadVersionName = "3.0.0"
+val compactVideo = providers.gradleProperty("milkdropCompactVideo").orNull == "true"
+val supportedAbis = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+val selectedAbi = providers.gradleProperty("milkdropAbi").orNull
+require(selectedAbi == null || selectedAbi in supportedAbis) {
+    "milkdropAbi must be one of ${supportedAbis.joinToString()}"
+}
 
 // Use the app's NDK runtime for both libraries. LibVLC's bundled copy is older.
 val libVlcArchive by configurations.creating {
@@ -61,17 +67,16 @@ android {
         versionCode = 5
         versionName = "2.2.0"
         if (sideloadBuild) {
-            versionCode = 6
+            versionCode = 8
             versionName = sideloadVersionName
         }
-        buildConfigField("boolean", "HAS_NOTIFICATION_ACCESS", (!sideloadBuild).toString())
         buildConfigField("String", "PROJECTM_VERSION", "\"$projectmVersion\"")
         buildConfigField("String", "PROJECTM_EVAL_VERSION", "\"$projectmEvalVersion\"")
         buildConfigField("String", "PROJECTM_COMMIT", "\"$projectmCommit\"")
         buildConfigField("String", "CAST_RECEIVER_APP_ID", "\"$castReceiverAppId\"")
 
         ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
+            abiFilters += selectedAbi?.let(::listOf) ?: supportedAbis
         }
 
         externalNativeBuild {
@@ -98,11 +103,7 @@ android {
     }
 
     sourceSets {
-        if (!sideloadBuild) {
-            getByName("debug").manifest.srcFile("src/notificationAccess/AndroidManifest.xml")
-            getByName("release").manifest.srcFile("src/notificationAccess/AndroidManifest.xml")
-            getByName("main").java.srcDir("src/notificationAccess/java")
-        }
+        getByName("main").java.srcDir(if (compactVideo) "src/platformVideo/java" else "src/vlcVideo/java")
     }
 
     compileOptions {
@@ -128,10 +129,12 @@ android {
 }
 
 dependencies {
-    libVlcArchive("org.videolan.android:libvlc-all:3.6.5@aar")
-    implementation(files(packageLibVlc))
+    if (!compactVideo) {
+        libVlcArchive("org.videolan.android:libvlc-all:3.6.5@aar")
+        implementation(files(packageLibVlc))
+        implementation("androidx.legacy:legacy-support-v4:1.0.0")
+    }
     implementation("androidx.media3:media3-exoplayer:1.5.1")
-    implementation("androidx.legacy:legacy-support-v4:1.0.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")

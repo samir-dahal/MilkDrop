@@ -16,9 +16,6 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
-import org.videolan.libvlc.LibVLC
-import org.videolan.libvlc.Media
-import org.videolan.libvlc.MediaPlayer as VlcPlayer
 import java.io.File
 import kotlin.random.Random
 
@@ -26,8 +23,12 @@ internal enum class VideoTextureDecoder {
     AUTOMATIC, EXOPLAYER, VLC, ANDROID;
 
     fun order(): List<VideoTextureDecoder> {
-        val defaults = listOf(EXOPLAYER, VLC, ANDROID)
-        return if (this == AUTOMATIC) defaults else listOf(this) + defaults.filterNot { it == this }
+        val defaults = options.drop(1)
+        return if (this in defaults) listOf(this) + defaults.filterNot { it == this } else defaults
+    }
+
+    companion object {
+        val options = entries.filter { it != VLC || VlcVideoTexture.available }
     }
 }
 
@@ -90,7 +91,9 @@ internal class VideoTexturePlayback(
             }
             attempt == order.size -> {
                 path = file.siblings { it.extension.lowercase() in videoExtensions }.randomOrNull() ?: return
-                decoder = if (preference == VideoTextureDecoder.AUTOMATIC) VideoTextureDecoder.VLC else order.first()
+                decoder = if (preference == VideoTextureDecoder.AUTOMATIC && VlcVideoTexture.available) {
+                    VideoTextureDecoder.VLC
+                } else order.first()
             }
             else -> return
         }
@@ -152,54 +155,10 @@ internal class VideoTexturePlayback(
     }
 
     private fun openVlc(path: File, retry: () -> Unit) {
-        val engine = vlc ?: LibVLC(context, arrayListOf(
-            "--no-audio", "--no-spu", "--no-video-title-show", "--no-metadata-network-access",
-        )).also { vlc = it }
-        val decoder = VlcPlayer(engine)
-        release = {
-            decoder.setEventListener(null)
-            try {
-                decoder.vlcVout.detachViews()
-                decoder.stop()
-            } finally {
-                decoder.release()
-            }
-        }
-        setPlaying = { active ->
-            if (active) decoder.play()
-            else if (decoder.isPlaying) decoder.pause()
-        }
-        decoder.vlcVout.apply {
-            setVideoSurface(texture)
-            attachViews()
-            setWindowSize(size, size)
-        }
-        val media = Media(engine, path.absolutePath)
-        try {
-            media.addOption(":input-repeat=65535")
-            media.addOption(":no-audio")
-            decoder.media = media
-        } finally {
-            media.release()
-        }
-        var initialSeekDone = false
-        decoder.setEventListener { event ->
-            when (event.type) {
-                VlcPlayer.Event.Playing, VlcPlayer.Event.LengthChanged, VlcPlayer.Event.SeekableChanged -> {
-                    val length = decoder.length
-                    if (!initialSeekDone && length > 0) {
-                        if (length <= TWO_MINUTES_MS) initialSeekDone = true
-                        else if (decoder.isSeekable) {
-                            initialSeekDone = true
-                            decoder.setTime(Random.nextLong(length), false)
-                        }
-                    }
-                    if (!playing && decoder.isPlaying) decoder.pause()
-                }
-                VlcPlayer.Event.EncounteredError -> retry()
-            }
-        }
-        if (playing) decoder.play()
+        val decoder = VlcVideoTexture(context)
+        release = decoder::close
+        setPlaying = decoder::setPlaying
+        decoder.prepare(path, texture, size, { playing }, retry)
     }
 
     private fun openAndroid(path: File, retry: () -> Unit) {
@@ -251,7 +210,6 @@ internal class VideoTexturePlayback(
         private const val TAG = "VideoTexturePlayback"
         private const val TWO_MINUTES_MS = 120_000L
         private val main = Handler(Looper.getMainLooper())
-        private var vlc: LibVLC? = null
         private val videoExtensions = (
             "webm mkv flv vob ogv mng avi mts m2ts ts mov qt wmv yuv rm rmvb viv asf amv mp4 " +
                 "m4p mp2 mpe mpv mpg mpeg m2v m4v svi 3gp 3g2 mxf roq nsv f4v f4p f4a f4b"

@@ -1,6 +1,5 @@
 package com.milkdrop.visualizer.render
 
-import android.graphics.Bitmap
 import android.opengl.GLSurfaceView
 import android.opengl.GLES20
 import android.os.SystemClock
@@ -55,16 +54,9 @@ class MilkDropRenderer(
     private var viewportWidth = 0
     private var viewportHeight = 0
     private val presentation = VisualPresentation()
-    private data class TrackChange(val bitmap: Bitmap?)
-    private val pendingTrackChange = AtomicReference<TrackChange?>(null)
     @Volatile internal var touchMotion = TouchMotion.Neutral
     @Volatile internal var outputScale = 1f
     private var appliedTouchMotion = TouchMotion.Neutral
-
-    /** Transfers ownership of the bitmap to the render thread. A null clears the overlay. */
-    fun setTrackOverlay(bitmap: Bitmap?) {
-        pendingTrackChange.getAndSet(TrackChange(bitmap))?.bitmap?.recycle()
-    }
 
     @Volatile
     var handle: Long = 0L
@@ -345,10 +337,8 @@ class MilkDropRenderer(
         for (finger in fingerTouches) {
             ProjectMBridge.nativeAddTouch(handle, finger.color, finger.x, finger.y, finger.size, finger.pressure)
         }
-        val presentationTime = System.nanoTime()
-        pendingTrackChange.getAndSet(null)?.let { presentation.setTrack(it.bitmap, presentationTime) }
         clearExpiredAudioSnapshot()
-        presentation.render(handle, viewportWidth, viewportHeight, target, presentationTime,
+        presentation.render(handle, viewportWidth, viewportHeight, target,
             hdrCalibration.takeIf { hdr }, showHdrPattern)
         val castingOutput = visualOutput
         if (castingOutput == null) {

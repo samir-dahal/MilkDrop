@@ -144,13 +144,6 @@
     <string name="welcome_open">Continue</string>
     <string name="welcome_hint_touch">Tap the visual to show controls</string>
     <string name="welcome_hint_remote">Press OK to show controls</string>
-    <string name="settings_music_controls">Music player controls</string>
-    <string name="setting_track_info">Show track info</string>
-    <string name="setting_album_art">Show album art</string>
-    <string name="media_access_title">Notification access</string>
-    <string name="media_access_message">Allow MilkDrop to read active media sessions so it can display the song title, artist, and album art.</string>
-    <string name="media_access_open_settings">Open settings</string>
-    <string name="media_access_unavailable">Notification access settings are unavailable on this device.</string>
     <string name="settings_wallpaper_screensaver">Wallpaper &amp; screensaver</string>
     <string name="setting_wallpaper_picker">Set as live wallpaper</string>
     <string name="wallpaper_description">MilkDrop music visuals on your home screen</string>

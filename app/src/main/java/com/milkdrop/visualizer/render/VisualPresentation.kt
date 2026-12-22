@@ -1,8 +1,6 @@
 package com.milkdrop.visualizer.render
 
-import android.graphics.Bitmap
 import android.opengl.GLES30.*
-import android.opengl.GLUtils
 import android.util.Log
 import kotlin.math.roundToInt
 
@@ -10,14 +8,10 @@ import kotlin.math.roundToInt
 internal class VisualPresentation {
     private var program = 0
     private var programFailed = false
-    private var extentUniform = -1
-    private var sampleTransformUniform = -1
-    private var opacityUniform = -1
     private var hdrUniform = -1
     private var patternUniform = -1
     val renderWidth get() = windowWidth
     val renderHeight get() = windowHeight
-    private var offsetUniform = -1
     private var sceneTexture = 0
     private var sceneFramebuffer = 0
     private var sceneWidth = 0
@@ -27,32 +21,10 @@ internal class VisualPresentation {
     private var hdrFeedbackBits = 0
     private var castFramebuffer = 0
     private var castTexture = 0
-    private val sampleTransform = FloatArray(4)
     private val windowDrawBuffer = intArrayOf(GL_BACK)
 
-    private var trackTexture = 0
-    private var trackAspect = 1f
-    private var trackStartedAt = 0L
     private var windowWidth = 0
     private var windowHeight = 0
-
-    fun setTrack(bitmap: Bitmap?, now: Long) {
-        clearTrack()
-        if (bitmap == null) return
-        try {
-            if (!prepareProgram()) return
-            trackAspect = bitmap.width.toFloat() / bitmap.height
-            trackTexture = newTexture()
-            GLUtils.texImage2D(GL_TEXTURE_2D, 0, bitmap, 0)
-            trackStartedAt = now
-        } catch (e: RuntimeException) {
-            Log.w(TAG, "Could not upload the track overlay", e)
-            clearTrack()
-        } finally {
-            glBindTexture(GL_TEXTURE_2D, 0)
-            bitmap.recycle()
-        }
-    }
 
     fun prepareFrame(handle: Long, width: Int, height: Int, resolutionScale: Float, hdr: Boolean): Int {
         val scaledWidth = (width * resolutionScale).roundToInt().coerceAtLeast(1)
@@ -70,35 +42,10 @@ internal class VisualPresentation {
         return target
     }
 
-    fun render(handle: Long, width: Int, height: Int, target: Int, now: Long,
+    fun render(handle: Long, width: Int, height: Int, target: Int,
                hdr: HdrCalibration?, pattern: Boolean) {
         ProjectMBridge.nativeRenderFrame(handle, target, if (target != 0) hdrFeedbackBits else 0)
-        if (trackTexture != 0) drawTrack(handle, target, windowWidth, windowHeight, now)
         if (target != 0) drawScene(width, height, hdr, pattern)
-    }
-
-    private fun drawTrack(handle: Long, target: Int, width: Int, height: Int, now: Long) {
-        val elapsed = (now - trackStartedAt) / 1_000_000_000f
-        val progress = ((elapsed - 0.4f) / (TRACK_SECONDS - 0.4f)).coerceIn(0f, 1f)
-        val eased = progress * progress * (3f - 2f * progress)
-        val scale = 1f - 0.36f * eased
-        val pixelWidth = minOf(width * 0.82f, height * 0.56f * trackAspect, height * 1.03f) * scale
-        val pixelHeight = pixelWidth / trackAspect
-        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, target)
-        glViewport(0, 0, width, height)
-        glEnable(GL_BLEND)
-        glBlendEquation(GL_FUNC_ADD)
-        glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA) // Android bitmaps use premultiplied alpha.
-        // Android bitmap rows begin at the top. Flip only the sampled coordinates.
-        setSampleTransform(1f, 0f, 0f, -1f)
-        drawQuad(trackTexture, pixelWidth / width, pixelHeight / height, (elapsed / 0.42f).coerceIn(0f, 1f))
-        if (elapsed >= TRACK_SECONDS) {
-            // Write the last position into the feedback textures of both presets during a blend.
-            ProjectMBridge.nativeBurnTexture(handle, trackTexture,
-                pixelWidth.roundToInt().coerceAtLeast(1), -pixelHeight.roundToInt().coerceAtLeast(1))
-            clearTrack()
-        }
-        glDisable(GL_BLEND)
     }
 
     private fun drawScene(width: Int, height: Int, hdr: HdrCalibration?, pattern: Boolean) {
@@ -106,19 +53,10 @@ internal class VisualPresentation {
         glDrawBuffers(1, windowDrawBuffer, 0)
         glViewport(0, 0, width, height)
         glDisable(GL_BLEND)
-        setSampleTransform(1f, 0f, 0f, 1f)
-        drawQuad(sceneTexture, 1f, 1f, 1f, hdr = hdr, pattern = pattern)
+        drawQuad(sceneTexture, hdr, pattern)
     }
 
-    private fun setSampleTransform(xx: Float, yx: Float, xy: Float, yy: Float) {
-        sampleTransform[0] = xx
-        sampleTransform[1] = yx
-        sampleTransform[2] = xy
-        sampleTransform[3] = yy
-    }
-
-    private fun drawQuad(texture: Int, halfWidth: Float, halfHeight: Float, opacity: Float,
-                         offsetX: Float = 0f, offsetY: Float = 0f, hdr: HdrCalibration? = null, pattern: Boolean = false) {
+    private fun drawQuad(texture: Int, hdr: HdrCalibration? = null, pattern: Boolean = false) {
         glDisable(GL_SCISSOR_TEST)
         glDisable(GL_CULL_FACE)
         glDisable(GL_DEPTH_TEST)
@@ -128,10 +66,6 @@ internal class VisualPresentation {
         glBindSampler(0, 0)
         glBindTexture(GL_TEXTURE_2D, texture)
         glBindVertexArray(0)
-        glUniform2f(extentUniform, halfWidth, halfHeight)
-        glUniform2f(offsetUniform, offsetX, offsetY)
-        glUniformMatrix2fv(sampleTransformUniform, 1, false, sampleTransform, 0)
-        glUniform1f(opacityUniform, opacity)
         glUniform3f(hdrUniform, hdr?.paperWhite?.toFloat() ?: 0f, hdr?.peak?.toFloat() ?: 0f,
             hdr?.compression ?: 1f)
         glUniform1i(patternUniform, if (pattern && hdr != null) 1 else 0)
@@ -194,8 +128,7 @@ internal class VisualPresentation {
         }
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, castFramebuffer)
         glViewport(0, 0, sceneWidth, sceneHeight)
-        setSampleTransform(1f, 0f, 0f, 1f)
-        drawQuad(sceneTexture, 1f, 1f, 1f)
+        drawQuad(sceneTexture)
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0)
         return castFramebuffer
     }
@@ -236,10 +169,6 @@ internal class VisualPresentation {
                 glDeleteProgram(program)
                 program = 0
             } else {
-                extentUniform = glGetUniformLocation(program, "extent")
-                offsetUniform = glGetUniformLocation(program, "offset")
-                sampleTransformUniform = glGetUniformLocation(program, "sampleTransform")
-                opacityUniform = glGetUniformLocation(program, "opacity")
                 hdrUniform = glGetUniformLocation(program, "hdr")
                 patternUniform = glGetUniformLocation(program, "calibrationPattern")
             }
@@ -262,11 +191,6 @@ internal class VisualPresentation {
         return 0
     }
 
-    private fun clearTrack() {
-        if (trackTexture != 0) glDeleteTextures(1, intArrayOf(trackTexture), 0)
-        trackTexture = 0
-    }
-
     private fun releaseScene() {
         releaseCast()
         hdrFeedbackBits = 0
@@ -277,7 +201,6 @@ internal class VisualPresentation {
     }
 
     fun release() {
-        clearTrack()
         windowWidth = 0
         windowHeight = 0
         releaseScene()
@@ -291,16 +214,13 @@ internal class VisualPresentation {
 
     private companion object {
         const val TAG = "VisualPresentation"
-        const val TRACK_SECONDS = 4f
         val VERTEX_SHADER = """
             #version 300 es
-            uniform vec2 extent;
-            uniform vec2 offset;
             out vec2 centered;
             void main() {
                 vec2 corner = vec2(float(gl_VertexID % 2), float(gl_VertexID / 2));
                 centered = corner - 0.5;
-                gl_Position = vec4(2.0 * centered * extent + offset, 0.0, 1.0);
+                gl_Position = vec4(2.0 * centered, 0.0, 1.0);
             }
         """.trimIndent()
         val FRAGMENT_SHADER = """
@@ -308,9 +228,7 @@ internal class VisualPresentation {
             precision highp float;
             in vec2 centered;
             out vec4 color;
-            uniform mat2 sampleTransform;
             uniform highp sampler2D image;
-            uniform float opacity;
             uniform vec3 hdr;
             uniform bool calibrationPattern;
 
@@ -345,11 +263,11 @@ internal class VisualPresentation {
             }
 
             void main() {
-                vec2 uv = sampleTransform * centered + 0.5;
+                vec2 uv = centered + 0.5;
                 if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
                     color = vec4(0.0, 0.0, 0.0, 1.0);
                 } else {
-                    color = texture(image, uv) * opacity;
+                    color = texture(image, uv);
                     if (hdr.x > 0.0) {
                         color.rgb = hdrColor(color.rgb);
                         if (calibrationPattern) {

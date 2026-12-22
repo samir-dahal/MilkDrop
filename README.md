@@ -21,9 +21,14 @@ textures loaded from external storage. Not intended for Play Store distribution.
 
 **Wavluent** is the name of the redesigned interface in MilkDrop v3.
 
-The v3.0.0 sideload build is in development. It supports Android 5.0 and newer, includes
-playback buttons, and omits Notification Access. See the [v3 sideload build instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress)
-and the [Unreleased changelog](CHANGELOG.md#unreleased---v300-work-in-progress).
+The standard v3.0.0 sideload build is a single universal APK for Android 5.0 and
+newer. It includes ARM64, 32-bit ARM, x86, and x86-64, with ExoPlayer, LibVLC, and
+Android MediaPlayer. The current APK is about 84 MiB, mostly from bundling LibVLC
+for all four architectures. See the [v3 sideload build instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
+
+Real-time track titles, artist names, and album artwork are temporarily removed.
+The APK omits the notification listener, and the previous, play/pause, and next
+buttons remain available. See the [Unreleased changelog](CHANGELOG.md#unreleased---v300-work-in-progress).
 
 The first-run welcome card explains the gestures and links to BeatDrop Resources, MilkDrop
 MegaPack, and NestDrop's Cream of the Crop. It shows where to put presets, textures, and optional
@@ -158,8 +163,9 @@ silently and loop. When a seekable video exceeds two minutes, MilkDrop chooses a
 random starting point.
 
 Choose **Video texture decoder** after **Quality** to prioritize ExoPlayer,
-LibVLC, or Android MediaPlayer. **Automatic** tries them in that order. If the
-video still fails, MilkDrop tries one random video from the same texture folder.
+LibVLC, or Android MediaPlayer. **Automatic** tries them in that order in the
+universal APK. If the video still fails, MilkDrop tries one random video from
+the same texture folder.
 A failed GIF can try up to two other GIFs. See [preset textures](Docs/PRESET_TEXTURES.md)
 for supported extensions and playback limits.
 
@@ -195,7 +201,7 @@ show the title even when the controls are hidden.
 - **⏮ ⏯ ⏭** — previous track, play/pause and next track in whatever audio app is playing.
 
 In portrait, playback and preset actions share the bottom dock. In landscape, compact playback
-buttons sit at the lower left, with track info when available in the full build. The six labeled
+buttons sit at the lower left. The six labeled
 preset actions follow two arcs in a bottom-right circle. The circle extends to the bottom
 edge and keeps its buttons clear of the navigation area. Short windows and large text use two
 rows when the arc layout would interfere with other controls.
@@ -351,9 +357,6 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
   button beside the slider.
 - **FFT Shader Scaling** — 0–2; default 0.45.
 - **FFT Shader Noise Floor** — 0–1; default 0.10.
-- **Show track info (full build)** — after granting Notification Access, see the current track in the playback
-  controls. Each track or metadata change also displays a four-second announcement that shrinks
-  into the preset feedback. Turn off Show album art to use text only.
 - **Wallpaper &amp; screensaver** — open Android's live wallpaper or screensaver settings to
   choose MilkDrop. To use one preset for both, turn on Single Visual Mode, choose a preset from
   the list, and tap Use. Both modes share the app’s audio source, sensitivity, graphics quality,

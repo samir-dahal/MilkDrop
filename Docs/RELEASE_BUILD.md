@@ -32,8 +32,8 @@ system consent. See [audio capture details](SHADER_INPUTS.md).
   that accepts a 10-bit BT.2020 PQ EGL surface. Floating-point composites also
   need a renderable RGBA16F framebuffer. The APK still installs on Android 5.0
   and newer. See [HDR rendering and preset feedback](HDR_RENDERING.md).
-- The APK bundles Media3 ExoPlayer and LibVLC. Android MediaPlayer is provided by
-  the OS. See [preset textures](PRESET_TEXTURES.md) for format and decoder behavior.
+- The standard APK bundles Media3 ExoPlayer and LibVLC. The compact edition
+  uses ExoPlayer and Android MediaPlayer. Android MediaPlayer is provided by the OS. See [preset textures](PRESET_TEXTURES.md) for format and decoder behavior.
 
 ## Build
 
@@ -168,17 +168,32 @@ logging and build differences can affect performance; identical FPS is not guara
 
 ## v3 sideload build (work in progress)
 
+Build and lint the signed universal APK from PowerShell:
+
 ```powershell
-.\gradlew.bat :app:assembleDebug :app:lintDebug -PmilkdropSideload=true
+.\gradlew.bat :app:lintRelease :app:assembleRelease -PmilkdropSideload=true
 ```
 
-This option builds the v3.0.0 sideload APK with playback buttons, Live Wallpaper, Daydream,
-and touch gestures. Automatic track info and artwork are available in the full build through
-Notification Access. The sideload manifest omits the notification listener service.
+Gradle writes one APK to `app/build/outputs/apk/release/app-release.apk`. It includes
+`arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`. It bundles LibVLC alongside
+Media3 ExoPlayer and can use Android MediaPlayer. The current build is about
+84 MiB. Most of that size comes from the four native LibVLC libraries.
 
-The APK supports Android 5.0 and newer and uses the same application ID. A matching signing key
-allows an in-place update. Gradle writes the APK to `app/build/outputs/apk/debug/app-debug.apk`.
-Copy it to a separate filename before building the full variant from the same directory.
+The APK supports Android 5.0 and newer and keeps the existing application ID. A
+matching signing key allows an in-place update from a lower version code. The WIP
+build uses the local Android debug key. Track titles, artist names, and artwork
+are temporarily removed, and the manifest omits Notification Access in all builds.
+The playback buttons, Live Wallpaper, Daydream, and touch gestures remain available.
+
+### Optional smaller builds
+
+Set `-PmilkdropAbi=arm64-v8a` to package a single architecture with the full decoder
+set. Accepted values are `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
+
+Set `-PmilkdropCompactVideo=true` to omit LibVLC. This keeps ExoPlayer, Android
+MediaPlayer, and GIF/WebP textures. Video coverage depends on the device's codecs.
+Copy each output to a separate filename before building another configuration in
+the same directory.
 
 ## Troubleshooting
 

@@ -77,9 +77,11 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   sensitivity, FFT Shader Scaling, and Noise Floor, with defaults of 1.0×, 0.45,
   and 0.10 respectively.
 
-- Add a sideload build that omits Notification Access and keeps playback buttons,
-  Android 5.0 support, and 32-bit and 64-bit ARM and x86 builds. Add optional track
-  info and album artwork in the full build.
+- Temporarily remove system-wide track titles, artist names, and album artwork.
+  Remove the notification listener from all builds and keep the playback buttons.
+- Package ARM64, 32-bit ARM, x86, and x86-64 in one standard v3 sideload APK with
+  LibVLC, ExoPlayer, and Android MediaPlayer. Keep Android 5.0 as the minimum.
+  Single-architecture and compact builds are available through optional build flags.
 - Add Live Wallpaper and an interactive Daydream screensaver, including a shared
   single-preset picker and shared audio, graphics, and frame-rate limits. Hide the
   FPS counter on both ambient surfaces and its toggle and readout in their Settings.

@@ -172,13 +172,6 @@ Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeRenderFrame(
 }
 
 JNIEXPORT void JNICALL
-Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeBurnTexture(
-        JNIEnv*, jobject, jlong handlePtr, jint texture, jint width, jint height) {
-    auto projectM = AsHandle(handlePtr)->projectM;
-    SafeCall([&] { projectm_opengl_burn_texture(projectM, static_cast<uint32_t>(texture), 0, 0, width, height); });
-}
-
-JNIEXPORT void JNICALL
 Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeSetShaderAudioSettings(
         JNIEnv*, jobject, jlong handlePtr, jfloat scaling, jfloat noiseFloor) {
     SafeCall([&] { milkdrop_set_shader_audio_settings(AsHandle(handlePtr)->projectM, scaling, noiseFloor); });
