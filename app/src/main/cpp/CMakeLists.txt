@@ -379,6 +379,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/ShapeBatching.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/BetaPresetFeatures.cmake)
 
 include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/CustomTransitions.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/HdrComposite.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/projectm/TouchColors.cmake)
 
 find_library(log-lib log)

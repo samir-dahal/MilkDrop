@@ -121,6 +121,10 @@ class AppSettings(context: Context) {
         get() = prefs.getInt("hdr_peak", 800).coerceIn(400, 1600)
         set(value) = prefs.edit().putInt("hdr_peak", value.coerceIn(400, 1600)).apply()
 
+    var hdrCompressionPercent: Int
+        get() = prefs.getInt("hdr_compression_percent", 100).coerceIn(50, 200)
+        set(value) = prefs.edit().putInt("hdr_compression_percent", value.coerceIn(50, 200)).apply()
+
     var qualityIndex: Int
         get() {
             if (!prefs.contains(KEY_QUALITY_INDEX)) return QUALITY_AUTO

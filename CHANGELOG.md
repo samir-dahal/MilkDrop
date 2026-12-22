@@ -59,6 +59,14 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   remote-accessible actions.
 - Put HDR10 output and live calibration after Screen-Dependent Render Mode. Changing
   HDR mode keeps the current preset and renderer state.
+- Preserve above-white values in the final preset shader composite with an FP16
+  target on compatible HDR devices. Keep feedback, blur, and classic effects in
+  their normalized formats, and keep cast output in SDR.
+- Add **Highlight compression** to **HDR Calibration**. Hide the test pattern
+  to preview the hue-preserving highlight roll-off on the current preset.
+- Fix the preset-switch feedback handoff in HDR and SDR. Clear the incoming
+  feedback buffers and copy the outgoing preset's feedback after the first
+  frame establishes the new viewport and buffer format.
 - Add a video texture decoder picker after Quality with Automatic, ExoPlayer,
   LibVLC, and Android MediaPlayer. On failure, try the other video decoders and
   one random replacement video. Try up to two replacement GIFs for a failed GIF.

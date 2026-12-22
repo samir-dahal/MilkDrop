@@ -23,6 +23,10 @@ internal class VisualPresentation {
     private var sceneWidth = 0
     private var sceneHeight = 0
     private var sceneFailed = false
+    private var sceneHdr = false
+    private var hdrFeedbackBits = 0
+    private var castFramebuffer = 0
+    private var castTexture = 0
     private val sampleTransform = FloatArray(4)
     private val windowDrawBuffer = intArrayOf(GL_BACK)
 
@@ -68,7 +72,7 @@ internal class VisualPresentation {
 
     fun render(handle: Long, width: Int, height: Int, target: Int, now: Long,
                hdr: HdrCalibration?, pattern: Boolean) {
-        ProjectMBridge.nativeRenderFrame(handle, target)
+        ProjectMBridge.nativeRenderFrame(handle, target, if (target != 0) hdrFeedbackBits else 0)
         if (trackTexture != 0) drawTrack(handle, target, windowWidth, windowHeight, now)
         if (target != 0) drawScene(width, height, hdr, pattern)
     }
@@ -128,7 +132,8 @@ internal class VisualPresentation {
         glUniform2f(offsetUniform, offsetX, offsetY)
         glUniformMatrix2fv(sampleTransformUniform, 1, false, sampleTransform, 0)
         glUniform1f(opacityUniform, opacity)
-        glUniform2f(hdrUniform, hdr?.paperWhite?.toFloat() ?: 0f, hdr?.peak?.toFloat() ?: 0f)
+        glUniform3f(hdrUniform, hdr?.paperWhite?.toFloat() ?: 0f, hdr?.peak?.toFloat() ?: 0f,
+            hdr?.compression ?: 1f)
         glUniform1i(patternUniform, if (pattern && hdr != null) 1 else 0)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         glBindTexture(GL_TEXTURE_2D, 0)
@@ -136,32 +141,70 @@ internal class VisualPresentation {
     }
 
     private fun ensureScene(width: Int, height: Int, hdr: Boolean): Int {
-        if (sceneWidth == width && sceneHeight == height) return if (sceneFailed) 0 else sceneFramebuffer
+        if (sceneWidth == width && sceneHeight == height && sceneHdr == hdr) {
+            return if (sceneFailed) 0 else sceneFramebuffer
+        }
         releaseScene()
         sceneWidth = width
         sceneHeight = height
-        sceneTexture = newTexture()
+        sceneHdr = hdr
         val ids = IntArray(1)
-        // projectM allocates feedback at the target's bit depth. Match the window so toggling
-        // the off-screen pass preserves feedback on both 8-bit and 10-bit displays.
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0)
         glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, GL_BACK, GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE, ids, 0)
-        val wideColor = !hdr && ids[0] > 8
-        val format = if (wideColor) GL_RGB10_A2 else GL_RGBA8
-        val type = if (wideColor) GL_UNSIGNED_INT_2_10_10_10_REV else GL_UNSIGNED_BYTE
-        glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, GL_RGBA, type, null)
+        val windowBits = if (ids[0] > 8) 10 else 8
+        sceneTexture = newTexture()
         glGenFramebuffers(1, ids, 0)
         sceneFramebuffer = ids[0]
-        glBindFramebuffer(GL_FRAMEBUFFER, sceneFramebuffer)
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTexture, 0)
-        sceneFailed = sceneFramebuffer == 0 || glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE
+        if (hdr && attachSceneColor(sceneTexture, sceneFramebuffer, GL_RGBA16F, GL_HALF_FLOAT)) {
+            hdrFeedbackBits = windowBits
+            return sceneFramebuffer
+        }
+        val wideColor = windowBits == 10
+        val format = if (wideColor) GL_RGB10_A2 else GL_RGBA8
+        val type = if (wideColor) GL_UNSIGNED_INT_2_10_10_10_REV else GL_UNSIGNED_BYTE
+        sceneFailed = !attachSceneColor(sceneTexture, sceneFramebuffer, format, type)
+        if (!sceneFailed) return sceneFramebuffer
+        Log.w(TAG, "Could not create the presentation framebuffer")
+        releaseScene()
+        return 0
+    }
+
+    private fun attachSceneColor(texture: Int, framebuffer: Int, format: Int, type: Int): Boolean {
+        if (texture == 0 || framebuffer == 0) return false
+        glBindTexture(GL_TEXTURE_2D, texture)
+        glTexImage2D(GL_TEXTURE_2D, 0, format, sceneWidth, sceneHeight, 0, GL_RGBA, type, null)
+        glBindFramebuffer(GL_FRAMEBUFFER, framebuffer)
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, texture, 0)
+        val complete = glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glBindTexture(GL_TEXTURE_2D, 0)
-        return if (sceneFailed) {
-            Log.w(TAG, "Could not create the scaled wallpaper framebuffer")
-            releaseScene()
-            0
-        } else sceneFramebuffer
+        return complete
+    }
+
+    /** The encoder expects a normalized SDR framebuffer, even when the local scene is float. */
+    fun sdrCastFramebuffer(): Int {
+        if (hdrFeedbackBits == 0) return sceneFramebuffer
+        if (castFramebuffer == 0) {
+            castTexture = newTexture()
+            castFramebuffer = IntArray(1).also { glGenFramebuffers(1, it, 0) }[0]
+            if (!attachSceneColor(castTexture, castFramebuffer, GL_RGBA8, GL_UNSIGNED_BYTE)) {
+                releaseCast()
+                return 0
+            }
+        }
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, castFramebuffer)
+        glViewport(0, 0, sceneWidth, sceneHeight)
+        setSampleTransform(1f, 0f, 0f, 1f)
+        drawQuad(sceneTexture, 1f, 1f, 1f)
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0)
+        return castFramebuffer
+    }
+
+    fun releaseCast() {
+        if (castFramebuffer != 0) glDeleteFramebuffers(1, intArrayOf(castFramebuffer), 0)
+        if (castTexture != 0) glDeleteTextures(1, intArrayOf(castTexture), 0)
+        castFramebuffer = 0
+        castTexture = 0
     }
 
     private fun newTexture(): Int {
@@ -225,6 +268,8 @@ internal class VisualPresentation {
     }
 
     private fun releaseScene() {
+        releaseCast()
+        hdrFeedbackBits = 0
         if (sceneFramebuffer != 0) glDeleteFramebuffers(1, intArrayOf(sceneFramebuffer), 0)
         if (sceneTexture != 0) glDeleteTextures(1, intArrayOf(sceneTexture), 0)
         sceneFramebuffer = 0
@@ -264,9 +309,9 @@ internal class VisualPresentation {
             in vec2 centered;
             out vec4 color;
             uniform mat2 sampleTransform;
-            uniform sampler2D image;
+            uniform highp sampler2D image;
             uniform float opacity;
-            uniform vec2 hdr;
+            uniform vec3 hdr;
             uniform bool calibrationPattern;
 
             vec3 pq(vec3 nits) {
@@ -275,14 +320,28 @@ internal class VisualPresentation {
             }
 
             vec3 hdrColor(vec3 rgb) {
-                vec3 linear = mix(rgb / 12.92, pow((rgb + 0.055) / 1.055, vec3(2.4)),
-                    step(vec3(0.04045), rgb));
-                float highlight = pow(max(max(linear.r, linear.g), linear.b), 3.0);
+                // Decode sRGB normally, then extend its tangent above white. The bounded
+                // extension keeps large preset outputs from dominating the display curve.
+                rgb = mix(clamp(rgb, 0.0, 65504.0), vec3(0.0), isnan(rgb));
+                vec3 base = min(rgb, 1.0);
+                vec3 linear = mix(base / 12.92, pow((base + 0.055) / 1.055, vec3(2.4)),
+                    step(vec3(0.04045), base)) + 2.274882 * max(rgb - 1.0, 0.0);
+                float luma = dot(linear, vec3(0.2126, 0.7152, 0.0722));
+                float boost = 1.0 + 0.6 * smoothstep(0.5, 1.0, luma);
+                vec3 nits = linear * (hdr.x * boost);
+                float level = max(max(nits.r, nits.g), nits.b);
+                float knee = 0.5 * hdr.x;
+                float headroom = max(hdr.y - knee, 1.0);
+                float over = max(level - knee, 0.0) / headroom;
+                float shape = 1.0 / hdr.z;
+                float compressed = knee + headroom * over / pow(1.0 + pow(over, shape), 1.0 / shape);
+                // A common gain keeps hue and saturation through the shoulder.
+                nits *= min(1.0, compressed / max(level, 0.0001));
                 vec3 bt2020 = mat3(
                     0.627404, 0.069097, 0.016391,
                     0.329283, 0.919540, 0.088013,
-                    0.043313, 0.011362, 0.895595) * linear;
-                return pq(bt2020 * mix(hdr.x, hdr.y, highlight));
+                    0.043313, 0.011362, 0.895595) * nits;
+                return pq(bt2020);
             }
 
             void main() {
@@ -292,7 +351,7 @@ internal class VisualPresentation {
                 } else {
                     color = texture(image, uv) * opacity;
                     if (hdr.x > 0.0) {
-                        color.rgb = hdrColor(clamp(color.rgb, 0.0, 1.0));
+                        color.rgb = hdrColor(color.rgb);
                         if (calibrationPattern) {
                             float band = floor(clamp((uv.x - 0.1) / 0.8, 0.0, 0.999) * 5.0);
                             float nits = band < 3.0 ? hdr.x * (0.18 + band * 0.41)

@@ -64,4 +64,4 @@ internal fun Display?.supportsMilkDropHdr(): Boolean =
     android.os.Build.VERSION.SDK_INT >= 26 &&
         this?.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true
 
-internal data class HdrCalibration(val paperWhite: Int = 200, val peak: Int = 800)
+internal data class HdrCalibration(val paperWhite: Int = 200, val peak: Int = 800, val compression: Float = 1f)

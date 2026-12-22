@@ -439,9 +439,19 @@ with an HDR10 display and a compatible 10-bit EGL surface. Switching modes repla
 the display surface and keeps the current preset and renderer state. MilkDrop uses
 SDR if HDR setup fails.
 
-Open **HDR Calibration** to adjust diffuse white and peak brightness while viewing
-five test patches. The HDR controls are available for local playback. Cast output
-uses SDR.
+With HDR active and floating-point rendering available, MilkDrop preserves
+above-white values from the final preset shader in a 16-bit floating-point
+composite. The display curve compresses those highlights toward the calibrated
+peak while preserving their color ratios. Cast output uses SDR.
+
+Open **HDR Calibration** to set **Diffuse white** and **Peak brightness** with
+the five test patches. Choose **Hide test pattern** to adjust **Highlight
+compression** while watching the current preset. Higher compression rolls
+bright highlights off more gradually toward the peak.
+
+Preset switches initialize the incoming feedback buffers at their final size
+and format before copying the outgoing preset's feedback. This applies in both
+HDR and SDR. See [HDR rendering and preset feedback](Docs/HDR_RENDERING.md).
 
 ## Troubleshooting startup
 

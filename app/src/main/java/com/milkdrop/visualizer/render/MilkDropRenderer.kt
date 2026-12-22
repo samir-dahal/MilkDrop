@@ -350,9 +350,14 @@ class MilkDropRenderer(
         clearExpiredAudioSnapshot()
         presentation.render(handle, viewportWidth, viewportHeight, target, presentationTime,
             hdrCalibration.takeIf { hdr }, showHdrPattern)
-        visualOutput?.let {
-            if (hdr && target != 0) it.draw(presentation.renderWidth, presentation.renderHeight, target)
-            else it.draw(viewportWidth, viewportHeight)
+        val castingOutput = visualOutput
+        if (castingOutput == null) {
+            presentation.releaseCast()
+        } else if (hdr && target != 0) {
+            val sdr = presentation.sdrCastFramebuffer()
+            if (sdr != 0) castingOutput.draw(presentation.renderWidth, presentation.renderHeight, sdr)
+        } else {
+            castingOutput.draw(viewportWidth, viewportHeight)
         }
         reportPresetChange()
         performanceHints.onFrameEnd(System.nanoTime())

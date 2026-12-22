@@ -25,7 +25,7 @@ object ProjectMBridge {
     external fun nativeSetPointer(handle: Long, x: Float, y: Float, down: Boolean, pressed: Boolean)
     external fun nativeAddTouch(handle: Long, color: Int, x: Float, y: Float, size: Float, pressure: Float)
     external fun nativeSetTouchMotion(handle: Long, zoom: Float, rotation: Float)
-    external fun nativeRenderFrame(handle: Long, framebuffer: Int)
+    external fun nativeRenderFrame(handle: Long, framebuffer: Int, hdrFeedbackBits: Int)
     external fun nativeBurnTexture(handle: Long, texture: Int, width: Int, height: Int)
     external fun nativeSetTextureSearchPaths(handle: Long, paths: Array<String>)
     external fun nativeSetCustomTransitionDirectory(handle: Long, directory: String)

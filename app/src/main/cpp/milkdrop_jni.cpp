@@ -157,11 +157,18 @@ Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeSetTouchMotion(
     milkdrop_set_touch_motion(AsHandle(handlePtr)->projectM, zoom, rotation);
 }
 
+extern "C" void milkdrop_render_hdr_frame(projectm_handle instance, uint32_t framebuffer, int feedbackBits);
+
 extern "C" JNIEXPORT void JNICALL
 Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeRenderFrame(
-        JNIEnv*, jobject, jlong handlePtr, jint framebuffer) {
+        JNIEnv*, jobject, jlong handlePtr, jint framebuffer, jint hdrFeedbackBits) {
     projectm_handle projectM = AsHandle(handlePtr)->projectM;
-    SafeCall([&] { projectm_opengl_render_frame_fbo(projectM, static_cast<uint32_t>(framebuffer)); });
+    SafeCall([&] {
+        if (hdrFeedbackBits > 0)
+            milkdrop_render_hdr_frame(projectM, static_cast<uint32_t>(framebuffer), hdrFeedbackBits);
+        else
+            projectm_opengl_render_frame_fbo(projectM, static_cast<uint32_t>(framebuffer));
+    });
 }
 
 JNIEXPORT void JNICALL

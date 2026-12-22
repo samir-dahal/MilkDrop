@@ -29,8 +29,9 @@ system consent. See [audio capture details](SHADER_INPUTS.md).
 ## Feature requirements
 
 - Local HDR output requires Android 8 or newer, an HDR10 display, and a driver
-  that accepts a 10-bit BT.2020 PQ EGL surface. The APK still installs on Android
-  5.0 and newer.
+  that accepts a 10-bit BT.2020 PQ EGL surface. Floating-point composites also
+  need a renderable RGBA16F framebuffer. The APK still installs on Android 5.0
+  and newer. See [HDR rendering and preset feedback](HDR_RENDERING.md).
 - The APK bundles Media3 ExoPlayer and LibVLC. Android MediaPlayer is provided by
   the OS. See [preset textures](PRESET_TEXTURES.md) for format and decoder behavior.
 

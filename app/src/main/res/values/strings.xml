@@ -60,7 +60,10 @@
     <string name="hdr_unsupported">HDR requires a compatible HDR10 display and graphics driver.</string>
     <string name="hdr_cast_note">End casting to change HDR settings. Cast output uses SDR.</string>
     <string name="hdr_fallback">HDR output was unavailable. MilkDrop switched to SDR.</string>
-    <string name="hdr_calibration_help">Adjust diffuse white and peak brightness while viewing the five test patches.</string>
+    <string name="hdr_calibration_help">Set diffuse white and peak brightness with the test patches. Hide the pattern to preview highlight compression on the preset.</string>
+    <string name="hdr_compression">Highlight compression (%1$d%%)</string>
+    <string name="hdr_hide_pattern">Hide test pattern</string>
+    <string name="hdr_show_pattern">Show test pattern</string>
     <string name="hdr_paper_white">Diffuse white (%1$d nits)</string>
     <string name="hdr_peak">Peak brightness (%1$d nits)</string>
     <string name="graphics_unsupported_title">Graphics support required</string>

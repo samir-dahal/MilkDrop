@@ -27,6 +27,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
 import android.view.animation.DecelerateInterpolator
+import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.ImageButton
@@ -350,7 +351,8 @@ open class MainActivity : AppCompatActivity() {
             if (!active && settings.hdrEnabled) fallBackFromHdr()
             else updateHdrSettings()
         }
-        surfaceView.milkDropRenderer.hdrCalibration = HdrCalibration(settings.hdrPaperWhite, settings.hdrPeak)
+        surfaceView.milkDropRenderer.hdrCalibration = HdrCalibration(settings.hdrPaperWhite, settings.hdrPeak,
+            settings.hdrCompressionPercent / 100f)
         surfaceView.milkDropRenderer.onHdrOutputFailed = { runOnUiThread { fallBackFromHdr() } }
         touchInput = VisualTouchInput(surfaceView.milkDropRenderer)
         surfaceView.milkDropRenderer.onInitializationFailed = {
@@ -1799,16 +1801,28 @@ open class MainActivity : AppCompatActivity() {
                 progressTintList = android.content.res.ColorStateList.valueOf(appearance.focus)
                 thumbTintList = appearance.switchColors()
                 onUserProgress {
-                    val nits = start + it * 10
-                    text.text = getString(label, nits)
+                    val selection = start + it * 10
+                    text.text = getString(label, selection)
                     contentDescription = text.text
-                    update(nits)
-                    renderer.hdrCalibration = HdrCalibration(settings.hdrPaperWhite, settings.hdrPeak)
+                    update(selection)
+                    renderer.hdrCalibration = HdrCalibration(settings.hdrPaperWhite, settings.hdrPeak,
+                        settings.hdrCompressionPercent / 100f)
                 }
             })
         }
         control(R.string.hdr_paper_white, 80, 400, settings.hdrPaperWhite) { settings.hdrPaperWhite = it }
         control(R.string.hdr_peak, 400, 1600, settings.hdrPeak) { settings.hdrPeak = it }
+        control(R.string.hdr_compression, 50, 200, settings.hdrCompressionPercent) {
+            settings.hdrCompressionPercent = it
+        }
+        card.content.addView(Button(this).apply {
+            isAllCaps = false
+            setText(R.string.hdr_hide_pattern)
+            setOnClickListener {
+                renderer.showHdrPattern = !renderer.showHdrPattern
+                setText(if (renderer.showHdrPattern) R.string.hdr_hide_pattern else R.string.hdr_show_pattern)
+            }
+        })
         card.action(getText(android.R.string.ok), primary = true) { card.dismiss() }
         val alpha = binding.settingsSheet.alpha
         binding.settingsSheet.alpha = 0f
