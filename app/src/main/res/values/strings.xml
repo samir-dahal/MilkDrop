@@ -47,8 +47,24 @@
     <string name="cast_failed">Couldn’t cast to this device. Check the connection and try again.</string>
     <string name="shuffle_enabled">Shuffle on</string>
     <string name="shuffle_disabled">Shuffle off</string>
+    <string name="setting_video_texture_decoder">Video texture decoder</string>
+    <string-array name="video_texture_decoders">
+        <item>Automatic</item>
+        <item>ExoPlayer</item>
+        <item>LibVLC</item>
+        <item>Android MediaPlayer</item>
+    </string-array>
+    <string name="hdr_toggle">HDR output</string>
+    <string name="hdr_calibration">HDR Calibration</string>
+    <string name="hdr_description">Show brighter highlights on the local HDR10 display.</string>
+    <string name="hdr_unsupported">HDR requires a compatible HDR10 display and graphics driver.</string>
+    <string name="hdr_cast_note">End casting to change HDR settings. Cast output uses SDR.</string>
+    <string name="hdr_fallback">HDR output was unavailable. MilkDrop switched to SDR.</string>
+    <string name="hdr_calibration_help">Adjust diffuse white and peak brightness while viewing the five test patches.</string>
+    <string name="hdr_paper_white">Diffuse white (%1$d nits)</string>
+    <string name="hdr_peak">Peak brightness (%1$d nits)</string>
     <string name="graphics_unsupported_title">Graphics support required</string>
-    <string name="graphics_unsupported_message">This device reports %1$s, but MilkDrop needs a working OpenGL ES 3.0 graphics context. OpenGL ES 2.0 devices cannot run this projectM renderer. Audio and storage permissions cannot enable the missing graphics features. Choose Live Receiver to receive visuals rendered on another device instead or you can connect a compatible Android TV device to a projector by HDMI..</string>
+    <string name="graphics_unsupported_message">This display reports OpenGL ES %1$s. Local visuals require OpenGL ES 3.0. Use Live Receiver to play visuals from another device on the same network.</string>
     <string name="close_app">Close app</string>
     <string name="app_name">MilkDrop</string>
 
@@ -72,6 +88,7 @@
     <string name="settings_close">Close settings</string>
     <string name="setting_auto_advance">Auto-advance</string>
     <string name="setting_beat_cuts">Change on big beats</string>
+    <string name="setting_filter_preset_profanity">Filter profanity in preset names</string>
     <string name="setting_preset_name_transitions">Preset name during transitions</string>
     <string name="setting_preset_duration">Time per preset</string>
     <string name="setting_additional_random">Additional random time</string>
@@ -219,6 +236,7 @@
     <string name="reset_audio_sensitivity_description">Reset audio sensitivity to 1.0×</string>
     <string name="slider_remote_hint">Remote: Left/Right adjusts the slider. Press OK to reach the number field or Reset; Up/Down moves through settings.</string>
     <string name="switch_live_receiver">Switch to Live Receiver</string>
-    <string name="receiver_only_waiting">Waiting for a device to connect\nOpen MilkDrop on your phone or tablet and select this device (MilkDrop Live) from Cast.\n\nPress OK or Back to close.</string>
+    <string name="receiver_only_title">Live Receiver</string>
+    <string name="receiver_only_waiting">Open MilkDrop on a phone or tablet on the same network. Tap Cast and select this device (MilkDrop Live).</string>
     <string name="receiver_only_connecting">Connecting to %1$s…</string>
 </resources>

@@ -5,7 +5,7 @@ import android.view.KeyEvent
 import android.view.SurfaceHolder
 import android.view.SurfaceView
 import android.view.View
-import android.widget.TextView
+import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
@@ -18,19 +18,28 @@ import com.milkdrop.visualizer.cast.DirectCastReceiver
 /** Receiver-only entry point: never creates projectM, an EGL context or audio capture. */
 class LiveReceiverActivity : AppCompatActivity() {
     private lateinit var video: SurfaceView
-    private lateinit var status: TextView
+    private lateinit var status: ReceiverMessageView
     private var receiver: DirectCastReceiver? = null
     private var receiving = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_live_receiver)
-        video = findViewById(R.id.liveReceiverVideo)
-        status = findViewById(R.id.liveReceiverStatus)
+        video = SurfaceView(this)
+        status = ReceiverMessageView(
+            this, AppearancePreferences(this).read(), getText(R.string.receiver_only_title),
+            getText(R.string.receiver_only_waiting), getText(R.string.close_app),
+        ) { finish() }
+        setContentView(FrameLayout(this).apply {
+            setBackgroundColor(android.graphics.Color.BLACK)
+            keepScreenOn = true
+            addView(video, FrameLayout.LayoutParams(-1, -1))
+            addView(status, FrameLayout.LayoutParams(-1, -1))
+        })
         showWaiting()
         receiver = DirectCastReceiver(this, onIncoming = { sender ->
             receiving = true
-            status.text = getString(R.string.receiver_only_connecting, sender)
+            status.setMessage(getText(R.string.receiver_only_title), getString(R.string.receiver_only_connecting, sender))
+            status.primary.visibility = View.GONE
             status.visibility = View.VISIBLE
             receiver?.offerSurface(video.holder.surface)
         }, onPresented = {
@@ -54,9 +63,11 @@ class LiveReceiverActivity : AppCompatActivity() {
 
     private fun showWaiting() {
         receiving = false
-        status.setText(R.string.receiver_only_waiting)
+        status.setMessage(getText(R.string.receiver_only_title), getText(R.string.receiver_only_waiting))
+        status.primary.visibility = View.VISIBLE
         // Opaque overlay hides the decoder's last frame after disconnection.
         status.visibility = View.VISIBLE
+        status.primary.requestFocus()
     }
 
     override fun onResume() {

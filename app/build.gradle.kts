@@ -36,6 +36,19 @@ require(castReceiverAppId.isEmpty() || castReceiverAppId.matches(Regex("[0-9A-F]
 val sideloadBuild = providers.gradleProperty("milkdropSideload").orNull == "true"
 val sideloadVersionName = "3.0.0"
 
+// Use the app's NDK runtime for both libraries. LibVLC's bundled copy is older.
+val libVlcArchive by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val packageLibVlc by tasks.registering(Zip::class) {
+    archiveFileName.set("libvlc-3.6.5-milkdrop.aar")
+    destinationDirectory.set(layout.buildDirectory.dir("preparedDependencies"))
+    inputs.files(libVlcArchive)
+    from({ zipTree(libVlcArchive.singleFile) })
+    exclude("jni/**/libc++_shared.so")
+}
+
 android {
     namespace = "com.milkdrop.visualizer"
     compileSdk = 35
@@ -115,6 +128,10 @@ android {
 }
 
 dependencies {
+    libVlcArchive("org.videolan.android:libvlc-all:3.6.5@aar")
+    implementation(files(packageLibVlc))
+    implementation("androidx.media3:media3-exoplayer:1.5.1")
+    implementation("androidx.legacy:legacy-support-v4:1.0.0")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("androidx.constraintlayout:constraintlayout:2.1.4")

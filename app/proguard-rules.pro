@@ -3,3 +3,6 @@
 
 # Cast loads the OptionsProvider named in AndroidManifest.xml through reflection.
 -keep class com.milkdrop.visualizer.cast.MilkDropCastOptions { *; }
+
+# LibVLC dispatches media and surface callbacks by Java name from JNI.
+-keep class org.videolan.libvlc.** { *; }

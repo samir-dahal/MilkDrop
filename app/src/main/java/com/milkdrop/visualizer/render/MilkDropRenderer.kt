@@ -48,6 +48,10 @@ class MilkDropRenderer(
     private val pendingCountdownRestart = AtomicBoolean(false)
 
     @Volatile var visualOutput: VisualOutput? = null
+    @Volatile internal var hdrOutput = false
+    internal var onHdrOutputFailed: (() -> Unit)? = null
+    @Volatile internal var hdrCalibration = HdrCalibration()
+    @Volatile internal var showHdrPattern = false
     private var viewportWidth = 0
     private var viewportHeight = 0
     private val presentation = VisualPresentation()
@@ -323,7 +327,13 @@ class MilkDropRenderer(
         if (handle == 0L || viewportWidth <= 0 || viewportHeight <= 0) return
         val frameStartNanos = System.nanoTime()
         performanceHints.onFrameStart(frameStartNanos)
-        val target = presentation.prepareFrame(handle, viewportWidth, viewportHeight, outputScale)
+        val hdr = hdrOutput
+        val target = presentation.prepareFrame(handle, viewportWidth, viewportHeight, outputScale, hdr)
+        if (hdr && target == 0) {
+            onHdrOutputFailed?.invoke()
+            onHdrOutputFailed = null
+            return
+        }
         applyPointer()
         applyPendingState()
         reportFrameRate(frameStartNanos)
@@ -338,8 +348,12 @@ class MilkDropRenderer(
         val presentationTime = System.nanoTime()
         pendingTrackChange.getAndSet(null)?.let { presentation.setTrack(it.bitmap, presentationTime) }
         clearExpiredAudioSnapshot()
-        presentation.render(handle, viewportWidth, viewportHeight, target, presentationTime)
-        visualOutput?.draw(viewportWidth, viewportHeight)
+        presentation.render(handle, viewportWidth, viewportHeight, target, presentationTime,
+            hdrCalibration.takeIf { hdr }, showHdrPattern)
+        visualOutput?.let {
+            if (hdr && target != 0) it.draw(presentation.renderWidth, presentation.renderHeight, target)
+            else it.draw(viewportWidth, viewportHeight)
+        }
         reportPresetChange()
         performanceHints.onFrameEnd(System.nanoTime())
     }

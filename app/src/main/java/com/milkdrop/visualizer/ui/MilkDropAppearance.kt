@@ -19,6 +19,7 @@ import android.widget.Spinner
 import android.widget.TextView
 import androidx.appcompat.widget.AppCompatSpinner
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import com.milkdrop.visualizer.R
@@ -29,6 +30,8 @@ internal enum class AppearanceMode { SYSTEM, LIGHT, DARK }
 internal val Configuration.darkAppearance: Boolean
     get() = (uiMode and Configuration.UI_MODE_NIGHT_MASK) != Configuration.UI_MODE_NIGHT_NO
 
+internal data class MaterialYouColors(val panelDark: Int, val accentDark: Int, val panelLight: Int, val accentLight: Int)
+
 internal data class Appearance(
     val palette: Int = 0,
     val customAccent: Int = accents[0],
@@ -37,11 +40,31 @@ internal data class Appearance(
     val customTransparency: Int = DEFAULT_TRANSPARENCY,
     val mode: AppearanceMode = AppearanceMode.SYSTEM,
     val systemDark: Boolean = true,
+    val materialYou: MaterialYouColors? = null,
 ) {
-    private val colors = if (mode == AppearanceMode.LIGHT ||
-        (mode == AppearanceMode.SYSTEM && !systemDark)) lightPalettes[palette] ?: palette else palette
-    val panel = if (palette == CUSTOM) customPanel else panels[colors]
-    val accent = if (palette == CUSTOM) customAccent else accents[colors]
+    private val isLight = mode == AppearanceMode.LIGHT || (mode == AppearanceMode.SYSTEM && !systemDark)
+    private val colors = if (isLight) lightPalettes[palette] ?: palette else palette
+    val panel = when (palette) {
+        CUSTOM -> customPanel
+        MATERIAL_YOU -> materialYou?.let { if (isLight) it.panelLight else it.panelDark } ?: panels[colors]
+        else -> panels[colors]
+    }
+    val accent = when (palette) {
+        CUSTOM -> customAccent
+        MATERIAL_YOU -> materialYou?.let { if (isLight) it.accentLight else it.accentDark } ?: accents[colors]
+        else -> accents[colors]
+    }
+
+    fun withSystemColors(context: Context, configuration: Configuration = context.resources.configuration) = copy(
+        systemDark = configuration.darkAppearance,
+        materialYou = MaterialYouColors(
+            ContextCompat.getColor(context, R.color.material_you_panel_dark),
+            ContextCompat.getColor(context, R.color.material_you_accent_dark),
+            ContextCompat.getColor(context, R.color.material_you_panel_light),
+            ContextCompat.getColor(context, R.color.material_you_accent_light),
+        ),
+    )
+
     private val onAccent = readableText(accent)
     val primary = readableText(panel)
     val overlayColor: Int = if (highContrast) panel else {
@@ -163,28 +186,35 @@ internal data class Appearance(
 
     companion object {
         const val CUSTOM = 4
+        const val MATERIAL_YOU = 17
         const val DEFAULT_TRANSPARENCY = 16
         const val MAX_TRANSPARENCY = 80
         // Keep the original preference IDs. Light variants share their dark variant's picker entry.
-        val paletteOrder = listOf(0, 1, 2, 3, 5, 6, 11, 9, CUSTOM)
-        private val lightPalettes = mapOf(5 to 7, 6 to 8, 11 to 12, 9 to 10)
+        val paletteOrder = listOf(0, 1, 2, 3, 5, 6, 11, 9, MATERIAL_YOU, CUSTOM)
+        private val lightPalettes = mapOf(
+            0 to 13, 1 to 14, 2 to 15, 3 to 16, 5 to 7, 6 to 8, 11 to 12, 9 to 10, MATERIAL_YOU to 18,
+        )
 
         fun basePalette(id: Int) = lightPalettes.entries.firstOrNull { it.value == id }?.key
             ?: id.takeIf { it in paletteOrder } ?: 0
 
         fun legacyMode(id: Int) = when (id) {
-            in lightPalettes.values -> AppearanceMode.LIGHT
-            in lightPalettes.keys -> AppearanceMode.DARK
+            7, 8, 10, 12 -> AppearanceMode.LIGHT
+            5, 6, 9, 11 -> AppearanceMode.DARK
             else -> AppearanceMode.SYSTEM
         }
         private val panels = intArrayOf(0xff1b222b.toInt(), 0xff172332.toInt(), 0xff28221e.toInt(),
             0xff271d30.toInt(), 0xff1b222b.toInt(), 0xff1c132d.toInt(), 0xff251b2b.toInt(),
             // Sirius keeps the render's golden-yellow and scarf-blue hues in both variants.
             0xffeae4f6.toInt(), 0xffe5dce9.toInt(), 0xff43330f.toInt(), 0xffffe7a0.toInt(),
-            0xff19161d.toInt(), 0xffffe6f1.toInt())
+            0xff19161d.toInt(), 0xffffe6f1.toInt(),
+            0xffe6f6ef.toInt(), 0xffeaf3ff.toInt(), 0xfffff1dc.toInt(), 0xfff3eaff.toInt(),
+            0xff1d1b20.toInt(), 0xfffffbfe.toInt())
         val accents = intArrayOf(0xff80e0c1.toInt(), 0xff8ac8ff.toInt(), 0xffffce82.toInt(), 0xffd9b4ff.toInt(),
             0xff80e0c1.toInt(), 0xffb991ff.toInt(), 0xffcf9adb.toInt(), 0xff5a25a7.toInt(), 0xff734287.toInt(),
-            0xff9ed6f7.toInt(), 0xff245b85.toInt(), 0xffff69aa.toInt(), 0xffa7185b.toInt())
+            0xff9ed6f7.toInt(), 0xff245b85.toInt(), 0xffff69aa.toInt(), 0xffa7185b.toInt(),
+            0xff236650.toInt(), 0xff205e96.toInt(), 0xff805000.toInt(), 0xff69428d.toInt(),
+            0xffd0bcff.toInt(), 0xff6750a4.toInt())
     }
 }
 
@@ -202,8 +232,7 @@ internal class AppearancePreferences(private val context: Context) {
             customTransparency = prefs.getInt("transparency", Appearance.DEFAULT_TRANSPARENCY)
                 .coerceIn(0, Appearance.MAX_TRANSPARENCY),
             mode = AppearanceMode.entries.firstOrNull { it.name == mode } ?: Appearance.legacyMode(storedPalette),
-            systemDark = context.resources.configuration.darkAppearance,
-        )
+        ).withSystemColors(context)
     }
 
     fun save(value: Appearance) {
@@ -223,7 +252,7 @@ internal fun showAppearancePicker(
 ) {
     val card = MilkDropCard(context, saved.copy(customTransparency = 0), context.getText(R.string.appearance_title))
     var style = saved.copy(customTransparency = 0)
-    var systemDark = saved.systemDark
+    var systemAppearance = saved
 
     fun styleRow(label: TextView, paletteId: Int?) = label.apply {
         val swatch = paletteId?.let {
@@ -304,9 +333,13 @@ internal fun showAppearancePicker(
     })
 
     fun selectedPalette() = Appearance.paletteOrder[palette.selectedItemPosition.coerceAtLeast(0)]
-    fun selection() = Appearance(
-        selectedPalette(), accentPicker.color, contrast.isChecked, backgroundPicker.color, transparency.progress,
-        AppearanceMode.entries[mode.selectedItemPosition.coerceAtLeast(0)], systemDark,
+    fun selection() = systemAppearance.copy(
+        palette = selectedPalette(),
+        customAccent = accentPicker.color,
+        highContrast = contrast.isChecked,
+        customPanel = backgroundPicker.color,
+        customTransparency = transparency.progress,
+        mode = AppearanceMode.entries[mode.selectedItemPosition.coerceAtLeast(0)],
     )
     val apply = card.action(context.getText(R.string.appearance_apply), primary = true) {
         onSave(selection())
@@ -376,7 +409,7 @@ internal fun showAppearancePicker(
     val appContext = context.applicationContext
     val configuration = object : ComponentCallbacks {
         override fun onConfigurationChanged(newConfig: Configuration) {
-            systemDark = newConfig.darkAppearance
+            systemAppearance = systemAppearance.withSystemColors(context, newConfig)
             refresh()
         }
 

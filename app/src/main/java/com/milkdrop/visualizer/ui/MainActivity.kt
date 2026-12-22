@@ -69,10 +69,14 @@ import com.milkdrop.visualizer.presets.PresetListCache
 import com.milkdrop.visualizer.presets.PresetPaths
 import com.milkdrop.visualizer.presets.PresetRatings
 import com.milkdrop.visualizer.presets.PresetRatingsStore
+import com.milkdrop.visualizer.render.AnimatedPresetTexture
+import com.milkdrop.visualizer.render.VideoTextureDecoder
 import com.milkdrop.visualizer.render.MilkDropRenderer.MeshSize
 import com.milkdrop.visualizer.render.MilkDropRenderer.Navigation
 import com.milkdrop.visualizer.render.MilkDropSurfaceView
 import com.milkdrop.visualizer.render.GraphicsSupport
+import com.milkdrop.visualizer.render.HdrCalibration
+import com.milkdrop.visualizer.render.supportsMilkDropHdr
 import com.milkdrop.visualizer.render.TrackOverlay
 import com.milkdrop.visualizer.render.VisualTouchInput
 import com.milkdrop.visualizer.settings.AppSettings
@@ -294,17 +298,18 @@ open class MainActivity : AppCompatActivity() {
         val graphics = GraphicsSupport.check(this)
         if (!graphics.supported) {
             graphicsBlocked = true
-            setContentView(R.layout.activity_unsupported_graphics)
-            findViewById<TextView>(R.id.graphicsUnsupportedMessage).text =
-                getString(R.string.graphics_unsupported_message, graphics.version)
-            findViewById<View>(R.id.btnLiveReceiverUnsupported).setOnClickListener {
+            val style = appearancePreferences.read()
+            val recovery = ReceiverMessageView(
+                this, style, getText(R.string.graphics_unsupported_title),
+                getString(R.string.graphics_unsupported_message, graphics.version),
+                getText(R.string.switch_live_receiver),
+            ) {
                 startActivity(Intent(this, LiveReceiverActivity::class.java))
                 finish()
             }
-            findViewById<View>(R.id.btnExitUnsupported).apply {
-                setOnClickListener { finish() }
-                requestFocus()
-            }
+            recovery.secondaryAction(style, getText(R.string.close_app)) { finish() }
+            setContentView(recovery)
+            recovery.primary.requestFocus()
             return
         }
 
@@ -337,7 +342,16 @@ open class MainActivity : AppCompatActivity() {
         qualityIndex = settings.qualityIndex
         restoreControlStates()
 
-        surfaceView = MilkDropSurfaceView(this, PresetPaths.texturesDir, PresetPaths.transitionsDir)
+        val hdrSupported = !launchedFromAmbientPicker && windowManager.defaultDisplay.supportsMilkDropHdr()
+        val requestHdr = hdrSupported && settings.hdrEnabled
+        setWindowHdrMode(requestHdr)
+        surfaceView = MilkDropSurfaceView(this, PresetPaths.texturesDir, PresetPaths.transitionsDir,
+            supportsHdr = hdrSupported, requestHdr = requestHdr) { active ->
+            if (!active && settings.hdrEnabled) fallBackFromHdr()
+            else updateHdrSettings()
+        }
+        surfaceView.milkDropRenderer.hdrCalibration = HdrCalibration(settings.hdrPaperWhite, settings.hdrPeak)
+        surfaceView.milkDropRenderer.onHdrOutputFailed = { runOnUiThread { fallBackFromHdr() } }
         touchInput = VisualTouchInput(surfaceView.milkDropRenderer)
         surfaceView.milkDropRenderer.onInitializationFailed = {
             runOnUiThread {
@@ -386,7 +400,13 @@ open class MainActivity : AppCompatActivity() {
                 updateFrameRateOptions()
                 applyFrameRate()
             }
+            if (!wasCasting && castingFrameRateLimited()) {
+                touchInput.endGesture()
+                activeTouchPointer = -1
+                surfaceView.milkDropRenderer.clearPointer()
+            }
             updateCastButton()
+            updateHdrSettings()
             binding.castStatus.isVisible = state.casting && !receivingLive
             binding.castDeviceName.text = state.device
             binding.castControlMessage.setText(when {
@@ -684,6 +704,7 @@ open class MainActivity : AppCompatActivity() {
         binding.switchAutoAdvance.isChecked = autoAdvanceEnabled
         binding.switchBeatCuts.isChecked = beatCutsEnabled
         binding.switchPresetNameDuringTransitions.isChecked = settings.showPresetNameDuringTransitions
+        binding.switchFilterPresetProfanity.isChecked = settings.filterPresetProfanity
         binding.switchSwipeGestures.isChecked = settings.swipeGesturesEnabled
         binding.switchScreenDependentRendering.isChecked = settings.screenDependentRendering
         binding.switchShowFps.isChecked = settings.showFps
@@ -696,6 +717,8 @@ open class MainActivity : AppCompatActivity() {
         configureTimingSpinner(binding.spinnerTransitionTime, R.array.transition_time_options, transitionTimeIndex)
         updateFrameRateOptions()
         configureTimingSpinner(binding.spinnerQuality, R.array.quality_options, qualityIndex)
+        configureTimingSpinner(binding.spinnerVideoTextureDecoder, R.array.video_texture_decoders,
+            settings.videoTextureDecoder.ordinal)
         binding.sliderMeshSizeX.progress = settings.meshColumns - MESH_SIZE_MIN
         binding.sliderMeshSizeY.progress = settings.meshRows - MESH_SIZE_MIN
         binding.inputMeshSizeX.setText(settings.meshColumns.toString())
@@ -877,6 +900,9 @@ open class MainActivity : AppCompatActivity() {
         updateTopLabel()
     }
 
+    private fun displayPresetName(name: String): String =
+        if (settings.filterPresetProfanity) PresetNameFilter.mask(name) else name
+
     private fun updateTopLabel() {
         updateCastButton()
         updateScreenOverlays()
@@ -886,7 +912,7 @@ open class MainActivity : AppCompatActivity() {
         surfaceView.contentDescription = getString(if (controlsShown)
             R.string.controls_hide else R.string.welcome_reveal)
         if (controlsShown || panelOpen || !foreground || receivingLive) hideControlsHint.run()
-        val name = currentPresetName
+        val name = currentPresetName?.let(::displayPresetName)
         val message = statusMessage
         val announcingPreset = name != null && message == null && settings.showPresetNameDuringTransitions &&
             SystemClock.uptimeMillis() < presetNameShownUntil
@@ -966,15 +992,17 @@ open class MainActivity : AppCompatActivity() {
         val state = castState
         val visible = controlsShown && !receivingLive &&
             !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible &&
-            foreground && castingController != null
+            foreground && castingController != null &&
+            (state.available || state.device != null || state.connecting || state.disconnecting)
         topUtilitiesMotion.setCastVisible(visible)
         val label = when {
-            state.disconnecting && state.connecting -> R.string.cast_disconnecting
+            state.disconnecting -> R.string.cast_disconnecting
             state.connecting -> R.string.cast_connecting
             state.device != null -> R.string.cast_stop
             else -> R.string.cast_start
         }
         if (binding.btnCast.contentDescription != getText(label)) {
+            binding.castButtonLabel.setText(label)
             binding.btnCast.setContentDescription(getText(label))
             androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.btnCast, getText(label))
         }
@@ -1136,7 +1164,7 @@ open class MainActivity : AppCompatActivity() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         if (graphicsBlocked) return
-        appearance = appearance.copy(systemDark = newConfig.darkAppearance)
+        appearance = appearance.withSystemColors(this, newConfig)
         applyOrientation(newConfig.orientation)
     }
 
@@ -1257,6 +1285,12 @@ open class MainActivity : AppCompatActivity() {
         binding.switchAutoAdvance.isChecked = settings.autoAdvanceEnabled
         updatingControls = true
         binding.switchShowFps.isChecked = settings.showFps
+        val filterPresetProfanity = settings.filterPresetProfanity
+        if (binding.switchFilterPresetProfanity.isChecked != filterPresetProfanity) {
+            binding.switchFilterPresetProfanity.isChecked = filterPresetProfanity
+            presetAdapter.refreshNames()
+            updateAmbientSelection()
+        }
         updatingControls = false
         updateWallpaperSettings()
         syncTrackInfoSettings()
@@ -1286,7 +1320,7 @@ open class MainActivity : AppCompatActivity() {
 
     /** Observe at the Activity boundary so buttons, sliders and the preset list still feed touches. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (::surfaceView.isInitialized) {
+        if (::surfaceView.isInitialized && !castingFrameRateLimited()) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     activeTouchPointer = event.getPointerId(event.actionIndex)
@@ -1319,7 +1353,7 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (::surfaceView.isInitialized && event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+        if (::surfaceView.isInitialized && !castingFrameRateLimited() && event.isFromSource(InputDevice.SOURCE_MOUSE)) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE,
                 MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
@@ -1348,7 +1382,8 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun updateVisualTouch(view: View, event: MotionEvent) {
-        val mode = if (binding.settingsSheet.isVisible || binding.playlistPanel.isVisible) TouchMode.OFF else settings.touchMode
+        val mode = if (castingFrameRateLimited() || binding.settingsSheet.isVisible || binding.playlistPanel.isVisible)
+            TouchMode.OFF else settings.touchMode
         touchInput.onTouch(event, view.width, view.height, mode)
     }
 
@@ -1426,7 +1461,8 @@ open class MainActivity : AppCompatActivity() {
             if (target !== surfaceView) target.setOnClickListener { surfaceView.performClick() }
             target.setOnTouchListener(VisualizationTouchListener(this,
                 canSwipe = {
-                    settings.swipeGesturesEnabled && !(target === surfaceView && settings.touchMode == TouchMode.DRAW) &&
+                    settings.swipeGesturesEnabled &&
+                        (castingFrameRateLimited() || target !== surfaceView || settings.touchMode != TouchMode.DRAW) &&
                         !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible
                 },
                 onFingerTouch = if (target === surfaceView) ::updateVisualTouch else null,
@@ -1547,10 +1583,24 @@ open class MainActivity : AppCompatActivity() {
             runCatching { fontPicker.launch(arrayOf("*/*")) }.onFailure { showFontError() }
         }
         binding.btnResetFont.setOnClickListener { resetUiFont() }
+        binding.switchHdr.isChecked = settings.hdrEnabled
+        binding.switchHdr.setOnCheckedChangeListener { _, enabled ->
+            if (settings.hdrEnabled == enabled) return@setOnCheckedChangeListener
+            settings.hdrEnabled = enabled
+            if (enabled) {
+                surfaceView.milkDropRenderer.onHdrOutputFailed = { runOnUiThread { fallBackFromHdr() } }
+            }
+            setWindowHdrMode(enabled)
+            surfaceView.setHdrOutput(enabled)
+            updateHdrSettings()
+        }
+        binding.btnHdrCalibration.setOnClickListener { showHdrCalibration() }
+        updateHdrSettings()
         binding.switchShowFps.isVisible = !launchedFromAmbientPicker
         binding.engineLiveInfo.isVisible = !launchedFromAmbientPicker
         groupSettingsControls()
         listOf(binding.switchAutoAdvance, binding.switchBeatCuts, binding.switchPresetNameDuringTransitions,
+            binding.switchFilterPresetProfanity,
             binding.switchScreenDependentRendering, binding.switchShowFps, binding.switchStereoInternalAudio,
             binding.switchTrackInfo, binding.switchAlbumArt, binding.switchSingleVisual,
             binding.switchSwipeGestures, binding.resetAudioSensitivity,
@@ -1579,6 +1629,14 @@ open class MainActivity : AppCompatActivity() {
                 binding.presetHeader.removeCallbacks(hidePresetName)
             }
             updateTopLabel()
+        }
+        binding.switchFilterPresetProfanity.setOnCheckedChangeListener { _, checked ->
+            if (updatingControls) return@setOnCheckedChangeListener
+            settings.filterPresetProfanity = checked
+            presetAdapter.refreshNames()
+            updateTopLabel()
+            updateWallpaperSettings()
+            updateAmbientSelection()
         }
         binding.switchScreenDependentRendering.setOnCheckedChangeListener { _, checked ->
             if (updatingControls) return@setOnCheckedChangeListener
@@ -1635,6 +1693,11 @@ open class MainActivity : AppCompatActivity() {
             }
         }
         updateFrameRateOptions()
+        binding.spinnerVideoTextureDecoder.onUserSelection { index ->
+            val decoder = VideoTextureDecoder.entries[index]
+            settings.videoTextureDecoder = decoder
+            AnimatedPresetTexture.preferredDecoder = decoder
+        }
         binding.spinnerQuality.onUserSelection { index ->
             if (index == qualityIndex) return@onUserSelection
             qualityIndex = index
@@ -1687,6 +1750,76 @@ open class MainActivity : AppCompatActivity() {
             surfaceView.milkDropRenderer.fftShaderNoiseFloor = settings.fftShaderNoiseFloor
             updateAudioTuningLabels()
         }
+    }
+
+    private fun setWindowHdrMode(enabled: Boolean) {
+        if (Build.VERSION.SDK_INT >= 26) {
+            window.colorMode = if (enabled) ActivityInfo.COLOR_MODE_HDR else ActivityInfo.COLOR_MODE_DEFAULT
+        }
+    }
+
+    private fun fallBackFromHdr() {
+        if (isFinishing || isDestroyed || !settings.hdrEnabled) return
+        settings.hdrEnabled = false
+        setWindowHdrMode(false)
+        surfaceView.setHdrOutput(false)
+        binding.switchHdr.isChecked = false
+        updateHdrSettings()
+        Toast.makeText(this, R.string.hdr_fallback, Toast.LENGTH_LONG).show()
+    }
+
+    private fun updateHdrSettings() {
+        val supported = !launchedFromAmbientPicker && windowManager.defaultDisplay.supportsMilkDropHdr()
+        val casting = castingFrameRateLimited()
+        binding.switchHdr.isEnabled = supported && !casting
+        binding.btnHdrCalibration.isEnabled = supported && !casting && settings.hdrEnabled && surfaceView.milkDropRenderer.hdrOutput
+        binding.hdrStatus.setText(when {
+            !supported -> R.string.hdr_unsupported
+            casting -> R.string.hdr_cast_note
+            else -> R.string.hdr_description
+        })
+    }
+
+    private fun showHdrCalibration() {
+        val renderer = surfaceView.milkDropRenderer
+        if (!renderer.hdrOutput || castingFrameRateLimited()) return
+        val card = MilkDropCard(this, appearance, getText(R.string.hdr_calibration), compact = true)
+        card.paragraph(R.string.hdr_calibration_help)
+        fun control(@StringRes label: Int, start: Int, end: Int, value: Int, update: (Int) -> Unit) {
+            val text = TextView(this).apply {
+                setTextColor(appearance.primary)
+                this.text = getString(label, value)
+            }
+            card.content.addView(text)
+            card.content.addView(SeekBar(this).apply {
+                max = (end - start) / 10
+                progress = (value - start) / 10
+                minimumHeight = dp(48)
+                contentDescription = text.text
+                progressTintList = android.content.res.ColorStateList.valueOf(appearance.focus)
+                thumbTintList = appearance.switchColors()
+                onUserProgress {
+                    val nits = start + it * 10
+                    text.text = getString(label, nits)
+                    contentDescription = text.text
+                    update(nits)
+                    renderer.hdrCalibration = HdrCalibration(settings.hdrPaperWhite, settings.hdrPeak)
+                }
+            })
+        }
+        control(R.string.hdr_paper_white, 80, 400, settings.hdrPaperWhite) { settings.hdrPaperWhite = it }
+        control(R.string.hdr_peak, 400, 1600, settings.hdrPeak) { settings.hdrPeak = it }
+        card.action(getText(android.R.string.ok), primary = true) { card.dismiss() }
+        val alpha = binding.settingsSheet.alpha
+        binding.settingsSheet.alpha = 0f
+        renderer.showHdrPattern = true
+        card.setOnDismissListener {
+            renderer.showHdrPattern = false
+            binding.settingsSheet.alpha = alpha
+        }
+        card.show()
+        card.window?.setGravity(android.view.Gravity.BOTTOM)
+        card.window?.setDimAmount(0f)
     }
 
     private fun setupTrackInfoSettings() {
@@ -1791,7 +1924,7 @@ open class MainActivity : AppCompatActivity() {
         updatingControls = previousUpdate
         binding.btnSelectedVisual.isVisible = settings.ambientSingleVisual
         binding.btnSelectedVisual.text = settings.ambientPresetPath?.let {
-            getString(R.string.setting_selected_visual, File(it).nameWithoutExtension)
+            getString(R.string.setting_selected_visual, displayPresetName(File(it).nameWithoutExtension))
         }
     }
 
@@ -1813,7 +1946,7 @@ open class MainActivity : AppCompatActivity() {
     private fun updateAmbientSelection() {
         val path = proposedAmbientPreset
         binding.wallpaperSelectionName.text = path?.let {
-            getString(R.string.setting_selected_visual, File(it).nameWithoutExtension)
+            getString(R.string.setting_selected_visual, displayPresetName(File(it).nameWithoutExtension))
         } ?: getString(R.string.wallpaper_selection_prompt)
         binding.btnUseVisualSelection.isEnabled = path != null &&
             presetEntries.any { it.path == path && it.playlistIndex != null }
@@ -2073,6 +2206,7 @@ open class MainActivity : AppCompatActivity() {
             uiFont = uiFont,
             ratings = { ratings },
             appearance = appearance,
+            displayName = ::displayPresetName,
             onHeaderFocus = { search ->
                 when {
                     search -> binding.playlistSearch.requestFocus()

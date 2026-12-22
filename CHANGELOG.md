@@ -36,6 +36,12 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   accents, and soften Yandere (Una) with muted plum and lavender.
 - Show a single picker entry for each adaptive palette. Choose System, Light, or Dark
   below the palette picker. Reset preserves the selected appearance mode.
+- Add light variants for Mint, Sky, Amber, and Lilac. Add Material You above
+  **Custom colors**, with system-generated colors on Android 12 and newer and
+  a fixed light and dark palette on Android 5–11.
+- Add an optional profanity filter below **Preset name during transitions**.
+  Mask matching text in the preset header, Preset list, and ambient preset picker.
+  Preset files, search, favourites, and playback continue to use original names.
 - Apply palette-aware text colors to Settings dropdowns,
   including the frame-rate menu. Put **Custom colors** last with accent and panel
   color pickers, hex input, and up to 80% panel transparency. Keep the dialog opaque
@@ -43,6 +49,21 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   for controls and an opaque High contrast mode.
 
 ### Playback, wallpaper, and compatibility
+
+- Show **Cast** only when a supported receiver is discovered or a cast is in
+  progress. Change the label to **Connecting…** and then **Stop cast**. Restore
+  **Cast** after disconnecting if a receiver is still available.
+- Use one-finger preset shortcuts during casting when swipe gestures are enabled.
+  Pause multi-touch drawing and shader pointer input during the session.
+- Refresh the graphics support and Live Receiver screens with themed cards and
+  remote-accessible actions.
+- Put HDR10 output and live calibration after Screen-Dependent Render Mode. Changing
+  HDR mode keeps the current preset and renderer state.
+- Add a video texture decoder picker after Quality with Automatic, ExoPlayer,
+  LibVLC, and Android MediaPlayer. On failure, try the other video decoders and
+  one random replacement video. Try up to two replacement GIFs for a failed GIF.
+- Load GIF, WebP, and video as preset textures. Loop video silently and start
+  seekable videos longer than two minutes at a random position.
 
 - Slide the selection highlight between audio sources. Animate Reset for Audio
   sensitivity, FFT Shader Scaling, and Noise Floor, with defaults of 1.0×, 0.45,

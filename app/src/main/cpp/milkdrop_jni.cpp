@@ -21,6 +21,7 @@
 #include "projectm/ShaderAudioApi.hpp"
 #include "projectm/ShaderInputs.hpp"
 #include "projectm/CustomTransitionApi.hpp"
+#include "projectm/AnimatedTexture.hpp"
 
 namespace {
 
@@ -96,7 +97,8 @@ void OnPresetSwitched(bool isHardCut, unsigned int index, void* userData) {
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeCreate(JNIEnv*, jobject) {
+Java_com_milkdrop_visualizer_render_ProjectMBridge_nativeCreate(JNIEnv* env, jobject) {
+    milkdrop_init_animated_textures(env);
     return SafeCallOr<jlong>(0, [] {
         // Master reports loader/context failures through its log callback and may return null.
         projectm_set_log_callback(&OnProjectMLog, false, nullptr);

@@ -10,6 +10,21 @@ direct MilkDrop Live receiver running the Android app on a TV. Android's Wireles
 Display / Miracast route is separate. See [casting controls](../README.md#casting-visuals)
 for choosing and stopping each connection type.
 
+## Sender controls and Android Live Receiver
+
+**Cast** appears on the sender when a supported receiver is discovered. The label
+changes to **Connecting…** and **Stop cast** as the session starts. When the session
+ends, **Cast** returns if a receiver is still available. With **Swipe gestures**
+enabled, swipe right or left to change presets, up to open **Preset list**, or down
+to toggle shuffle. Casting pauses multi-touch drawing and shader pointer input.
+
+On an Android TV or projector that lacks working OpenGL ES 3.0, choose **Switch
+to Live Receiver** on the graphics support screen. Leave the receiver screen open,
+connect both devices to the same network, then select **TV name (MilkDrop Live)**
+from **Cast** on the phone. The receiver needs AVC (H.264) decoding. Use **Back**
+on the TV remote or **Stop cast** on the phone to end the session. Cast output uses
+SDR, regardless of the phone's local HDR setting.
+
 ## What changes
 
 Instead of a three-second HLS playlist and Google's default video player, the phone

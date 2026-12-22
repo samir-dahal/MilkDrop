@@ -26,6 +26,14 @@ Devices without ES 3.0 can use Live Receiver with a compatible AVC decoder. Andr
 mono Internal capture; optional stereo Internal capture requires Android 10+ and
 system consent. See [audio capture details](SHADER_INPUTS.md).
 
+## Feature requirements
+
+- Local HDR output requires Android 8 or newer, an HDR10 display, and a driver
+  that accepts a 10-bit BT.2020 PQ EGL surface. The APK still installs on Android
+  5.0 and newer.
+- The APK bundles Media3 ExoPlayer and LibVLC. Android MediaPlayer is provided by
+  the OS. See [preset textures](PRESET_TEXTURES.md) for format and decoder behavior.
+
 ## Build
 
 Run from the repository root in PowerShell:

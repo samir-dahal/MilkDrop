@@ -24,6 +24,7 @@ internal class PresetListAdapter(
     private val uiFont: UiFont,
     private val ratings: () -> PresetRatings,
     private var appearance: Appearance,
+    private val displayName: (String) -> String,
     private val onHeaderFocus: (Boolean) -> Unit,
     private val onPresetClick: (PresetEntry) -> Unit,
     private val onFavouriteToggled: (PresetEntry) -> Unit,
@@ -34,6 +35,8 @@ internal class PresetListAdapter(
     private var currentPath: String? = null
 
     private var lastFocusedPath: String? = null
+
+    fun refreshNames() = notifyItemRangeChanged(0, itemCount, NAME_PAYLOAD)
 
     fun refreshFont() = notifyItemRangeChanged(0, itemCount, RATINGS_PAYLOAD)
 
@@ -76,7 +79,9 @@ internal class PresetListAdapter(
         if (payloads.isNotEmpty()) {
             // Parent activation propagates to children: always restore each icon's
             // own saved state after changing the current-preset row highlight.
-            bindState(holder, entries[position])
+            val entry = entries[position]
+            if (NAME_PAYLOAD in payloads) holder.name.text = displayName(File(entry.path).nameWithoutExtension)
+            if (payloads.any { it !== NAME_PAYLOAD }) bindState(holder, entry)
         } else onBindViewHolder(holder, position)
     }
 
@@ -89,7 +94,7 @@ internal class PresetListAdapter(
         val entry = entries[position]
         val file = File(entry.path)
 
-        holder.name.text = file.nameWithoutExtension
+        holder.name.text = displayName(file.nameWithoutExtension)
         holder.folder.text = file.parentFile?.name.orEmpty()
         bindState(holder, entry)
         holder.itemView.setOnClickListener {
@@ -198,5 +203,6 @@ internal class PresetListAdapter(
     private companion object {
         val CURRENT_PRESET_PAYLOAD = Any()
         val RATINGS_PAYLOAD = Any()
+        val NAME_PAYLOAD = Any()
     }
 }

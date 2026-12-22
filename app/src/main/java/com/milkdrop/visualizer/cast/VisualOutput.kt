@@ -42,7 +42,7 @@ class VisualOutput(
     }
 
     /** Called on the existing render thread. Neither UI views nor audio enter this copy. */
-    @Synchronized fun draw(w: Int, h: Int) {
+    @Synchronized fun draw(w: Int, h: Int, sourceFramebuffer: Int = 0) {
         val (width, height) = dimensions
         val now = System.nanoTime()
         if (closed || now + 2_000_000 < nextFrame || w <= 0 || h <= 0) return
@@ -66,7 +66,7 @@ class VisualOutput(
             val binding = integer(GLES30.GL_TEXTURE_BINDING_2D)
             val readBuffer = integer(GLES30.GL_READ_FRAMEBUFFER_BINDING)
             try {
-                GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, 0)
+                GLES30.glBindFramebuffer(GLES30.GL_READ_FRAMEBUFFER, sourceFramebuffer)
                 GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texture)
                 if (sourceWidth != w || sourceHeight != h) {
                     // GLSurfaceView requests RGB without alpha. ES disallows copying RGB

@@ -1,0 +1,6 @@
+<resources>
+    <color name="material_you_panel_dark">@android:color/system_neutral1_900</color>
+    <color name="material_you_accent_dark">@android:color/system_accent1_200</color>
+    <color name="material_you_panel_light">@android:color/system_neutral1_10</color>
+    <color name="material_you_accent_light">@android:color/system_accent1_700</color>
+</resources>

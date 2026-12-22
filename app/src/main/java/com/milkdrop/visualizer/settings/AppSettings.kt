@@ -3,6 +3,7 @@ package com.milkdrop.visualizer.settings
 import android.content.Context
 import android.content.SharedPreferences
 import com.milkdrop.visualizer.audio.AudioInput
+import com.milkdrop.visualizer.render.VideoTextureDecoder
 
 /** Persists the overlay's toggle states (everything except momentary actions like Media) and the last preset across launches. */
 class AppSettings(context: Context) {
@@ -57,6 +58,10 @@ class AppSettings(context: Context) {
         get() = prefs.getBoolean(KEY_PRESET_NAME_TRANSITIONS, true)
         set(value) = prefs.edit().putBoolean(KEY_PRESET_NAME_TRANSITIONS, value).apply()
 
+    var filterPresetProfanity: Boolean
+        get() = prefs.getBoolean("filter_preset_profanity", false)
+        set(value) = prefs.edit().putBoolean("filter_preset_profanity", value).apply()
+
     var fpsIndex: Int
         get() {
             val legacy = FrameRates.legacy.getOrElse(prefs.getInt(KEY_FPS_INDEX, 0)) { 30 }
@@ -98,6 +103,23 @@ class AppSettings(context: Context) {
         prefs.edit().putString("ambient_preset_path", path)
             .putBoolean("ambient_single_visual", true).apply()
     }
+
+    internal var videoTextureDecoder: VideoTextureDecoder
+        get() = VideoTextureDecoder.entries.firstOrNull { it.name == prefs.getString("video_texture_decoder", null) }
+            ?: VideoTextureDecoder.AUTOMATIC
+        set(value) = prefs.edit().putString("video_texture_decoder", value.name).apply()
+
+    var hdrEnabled: Boolean
+        get() = prefs.getBoolean("hdr_enabled", false)
+        set(value) = prefs.edit().putBoolean("hdr_enabled", value).apply()
+
+    var hdrPaperWhite: Int
+        get() = prefs.getInt("hdr_paper_white", 200).coerceIn(80, 400)
+        set(value) = prefs.edit().putInt("hdr_paper_white", value.coerceIn(80, 400)).apply()
+
+    var hdrPeak: Int
+        get() = prefs.getInt("hdr_peak", 800).coerceIn(400, 1600)
+        set(value) = prefs.edit().putInt("hdr_peak", value.coerceIn(400, 1600)).apply()
 
     var qualityIndex: Int
         get() {

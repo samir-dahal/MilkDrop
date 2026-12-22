@@ -11,6 +11,9 @@ class MilkDropSurfaceView(
     context: Context,
     texturesDir: File,
     transitionsDir: File,
+    supportsHdr: Boolean = false,
+    requestHdr: Boolean = false,
+    private val onHdrState: (Boolean) -> Unit = {},
 ) : GLSurfaceView(context) {
 
     private val performanceHints = RenderPerformanceHints(context)
@@ -81,11 +84,36 @@ class MilkDropSurfaceView(
         requestRender()
     }
 
+    private val hdrWindow = if (supportsHdr) HdrWindow(requestHdr, ::onWindowColorMode) else null
+
+    private fun onWindowColorMode(requested: Boolean, active: Boolean) {
+        milkDropRenderer.hdrOutput = active
+        post {
+            if (hdrWindow?.requested == requested && milkDropRenderer.hdrOutput == active) {
+                onHdrState(active)
+            }
+        }
+    }
+
+    /** Replace the window surface while the GL thread retains its context and preset state. */
+    internal fun setHdrOutput(enabled: Boolean) {
+        val window = hdrWindow ?: return
+        if (window.requested == enabled) return
+        window.requested = enabled
+        if (visibility == VISIBLE && holder.surface.isValid) {
+            visibility = INVISIBLE
+            visibility = VISIBLE
+        }
+    }
+
     init {
         setEGLContextClientVersion(3)
         // projectM draws 2D into its own targets. Do not require the default chooser's
         // 16-bit depth buffer; use the same RGB requirements as the startup graphics probe.
-        setEGLConfigChooser(8, 8, 8, 0, 0, 0)
+        if (hdrWindow != null) {
+            setEGLConfigChooser(hdrWindow)
+            setEGLWindowSurfaceFactory(hdrWindow)
+        } else setEGLConfigChooser(8, 8, 8, 0, 0, 0)
         // Keeps projectM's GL objects (and the loaded playlist) alive across pause/resume, e.g.
         // behind the permission and screen-capture dialogs, instead of rebuilding it every time.
         preserveEGLContextOnPause = true

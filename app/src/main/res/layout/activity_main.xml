@@ -426,6 +426,16 @@
                     android:textSize="16sp" />
 
                 <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchFilterPresetProfanity"
+                    android:saveEnabled="false"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:text="@string/setting_filter_preset_profanity"
+                    android:textColor="@color/overlay_content"
+                    android:textSize="16sp" />
+
+                <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchScreenDependentRendering"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -433,6 +443,28 @@
                     android:text="@string/setting_screen_dependent_rendering"
                     android:textColor="@color/overlay_content"
                     android:textSize="16sp" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchHdr"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
+                    android:saveEnabled="false"
+                    android:text="@string/hdr_toggle"
+                    android:textSize="16sp" />
+
+                <Button
+                    android:id="@+id/btnHdrCalibration"
+                    style="@style/SettingAction"
+                    android:layout_width="match_parent"
+                    android:text="@string/hdr_calibration" />
+
+                <TextView
+                    android:id="@+id/hdrStatus"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="@string/hdr_description"
+                    android:textSize="13sp" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchShowFps"
@@ -601,6 +633,16 @@
                     android:layout_marginTop="8dp"
                     android:textColor="@color/overlay_content_secondary"
                     android:textSize="13sp" />
+
+                <TextView
+                    style="@style/SettingLabel"
+                    android:labelFor="@id/spinnerVideoTextureDecoder"
+                    android:text="@string/setting_video_texture_decoder" />
+
+                <Spinner
+                    android:id="@+id/spinnerVideoTextureDecoder"
+                    style="@style/TimingSpinner"
+                    android:contentDescription="@string/setting_video_texture_decoder" />
 
                 <TextView android:id="@+id/audioSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/settings_audio_group" />
 

@@ -149,6 +149,20 @@ Favourite and hidden presets are kept next to them, in `MilkDropApp/favourites.t
 reinstalling the app, can be copied to another phone with the presets, and can be edited by hand
 (lines starting with `#` are ignored).
 
+### Animated preset textures
+
+Place GIF, WebP, or video files in `MilkDropApp/textures/` and reference the filename
+without its extension, for example `sampler_clouds` for `clouds.mp4`. Presets can use
+the same files for textured shapes and random texture slots. Video textures play
+silently and loop. When a seekable video exceeds two minutes, MilkDrop chooses a
+random starting point.
+
+Choose **Video texture decoder** after **Quality** to prioritize ExoPlayer,
+LibVLC, or Android MediaPlayer. **Automatic** tries them in that order. If the
+video still fails, MilkDrop tries one random video from the same texture folder.
+A failed GIF can try up to two other GIFs. See [preset textures](Docs/PRESET_TEXTURES.md)
+for supported extensions and playback limits.
+
 ## Controls
 
 Tap the visuals to show the controls; tap again to hide them. They stay up until you tap again.
@@ -188,11 +202,15 @@ rows when the arc layout would interfere with other controls.
 
 ### Casting visuals
 
-Open the themed device picker from **Cast** at the upper right while the visualizer controls
-are visible. Choose a TV or projector to send the visuals. The phone shows the receiver's
-name, and **Stop cast** restores the visuals to the phone without restarting the preset.
-The Cast button hides with the controls and while Settings or the library is open. Its icon
-animates while connecting.
+When a supported receiver is discovered, **Cast** appears at the upper right of the
+visualizer controls. Choose a TV or projector from the device picker. The button shows
+**Connecting…** with an animated icon, then **Stop cast** once connected. After the
+session ends it returns to **Cast** if a receiver is still available. The button hides
+with the controls and while Settings or **Preset list** is open.
+
+The phone shows the receiver name. Single-finger swipes use the preset shortcuts
+while casting if **Swipe gestures** is enabled. Multi-touch drawing and shader pointer
+input pause during the session.
 
 When **Show FPS** is enabled, the counter uses the theme accent and sits to the left of Cast.
 It returns to the right edge when Cast hides. The row shifts as the preset title appears or
@@ -278,6 +296,9 @@ Preset equation variables `aspectx` and `aspecty` also become `1.0` in screen-de
 - **Change on big beats** — also switch on a sudden jump in loudness.
 - **Preset name during transitions** — show the brief name popup on preset changes. On by
   default and saved across launches; turning it off keeps the name available with the sidebar open.
+- **Filter profanity in preset names** — mask matching text with asterisks in the preset header,
+  transition announcements, Preset list, and wallpaper or screensaver preset selection. Off by default.
+  Files, search, favourites, and playback keep using the original names.
 - **Time per preset** — 5, 10, 15, 20, 25, 30, 45 or 60 seconds. Changing it restarts the countdown.
 - **Additional random time** — Off, 5, 10, 15, 20, 25 or 30 seconds. Adds a fresh random amount
   from zero up to the selected limit per preset. For example, 15 s plus up to 5 s means 15–20 s.
@@ -353,10 +374,12 @@ FFT Shader Scaling to 0.45, and Noise Floor to 0.10.
 Auto requires microphone permission. It pauses capture while the app is in the background
 and resumes automatically when you return. Your selected audio mode is saved across launches.
 
-**Settings → Appearance → Colors and contrast** offers Mint, Sky, Amber, and Lilac.
-BeatDrop, Yandere (Una), The Pink Thing, and Sirius each appear once in the palette picker.
-Choose **System**, **Light**, or **Dark** under **Appearance mode** to control which
-variant they use. **Reset** keeps the selected appearance mode.
+**Settings → Appearance → Colors and contrast** offers Mint, Sky, Amber, Lilac,
+BeatDrop, Yandere (Una), The Pink Thing, Sirius, and Material You. Each built-in palette
+appears once and adapts to **System**, **Light**, or **Dark** under **Appearance mode**.
+**Reset** keeps the selected mode. **Material You** sits above **Custom colors**.
+It uses Android's system-generated colors on Android 12 and newer and a fixed
+lavender palette with light and dark variants on Android 5–11.
 The Pink Thing uses the BeatDrop transition editor palette, with charcoal and bright
 pink in dark mode and blush and deep rose in light mode. Sirius pairs yellow-toned
 panels with scarf-blue accents. Yandere (Una) pairs muted plum and lavender.
@@ -409,6 +432,17 @@ All settings, and the preset that was showing, are remembered across launches. T
 is cached, so the app resumes within a moment of opening; it rescans the presets folder in the
 background and picks up added or removed presets automatically.
 
+## HDR output
+
+Enable **HDR output** after **Screen-Dependent Render Mode** on Android 8 or newer
+with an HDR10 display and a compatible 10-bit EGL surface. Switching modes replaces
+the display surface and keeps the current preset and renderer state. MilkDrop uses
+SDR if HDR setup fails.
+
+Open **HDR Calibration** to adjust diffuse white and peak brightness while viewing
+five test patches. The HDR controls are available for local playback. Cast output
+uses SDR.
+
 ## Troubleshooting startup
 
 After reinstalling, grant **All files access** again. Existing files in `MilkDropApp/` survive
@@ -440,6 +474,8 @@ as well. This helps distinguish a native startup failure from an audio or preset
   the extra settings, and the GitHub Actions build.
 - [projectM](https://github.com/projectM-visualizer/projectm) — the visualizer engine this app is
   built on.
+- The preset-name word lists come from MilkDrop 2 Web by Ryan Geiss, via BeatDrop.
+  [License and attribution](app/src/main/assets/milkdrop-profanity-license.txt)
 
 ## Licensing note
 

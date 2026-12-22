@@ -13,6 +13,10 @@ internal class VisualPresentation {
     private var extentUniform = -1
     private var sampleTransformUniform = -1
     private var opacityUniform = -1
+    private var hdrUniform = -1
+    private var patternUniform = -1
+    val renderWidth get() = windowWidth
+    val renderHeight get() = windowHeight
     private var offsetUniform = -1
     private var sceneTexture = 0
     private var sceneFramebuffer = 0
@@ -46,11 +50,11 @@ internal class VisualPresentation {
         }
     }
 
-    fun prepareFrame(handle: Long, width: Int, height: Int, resolutionScale: Float): Int {
+    fun prepareFrame(handle: Long, width: Int, height: Int, resolutionScale: Float, hdr: Boolean): Int {
         val scaledWidth = (width * resolutionScale).roundToInt().coerceAtLeast(1)
         val scaledHeight = (height * resolutionScale).roundToInt().coerceAtLeast(1)
-        val target = if ((scaledWidth != width || scaledHeight != height) && prepareProgram()) {
-            ensureScene(scaledWidth, scaledHeight)
+        val target = if ((hdr || scaledWidth != width || scaledHeight != height) && prepareProgram()) {
+            ensureScene(scaledWidth, scaledHeight, hdr)
         } else 0
         val renderWidth = if (target == 0) width else scaledWidth
         val renderHeight = if (target == 0) height else scaledHeight
@@ -62,10 +66,11 @@ internal class VisualPresentation {
         return target
     }
 
-    fun render(handle: Long, width: Int, height: Int, target: Int, now: Long) {
+    fun render(handle: Long, width: Int, height: Int, target: Int, now: Long,
+               hdr: HdrCalibration?, pattern: Boolean) {
         ProjectMBridge.nativeRenderFrame(handle, target)
         if (trackTexture != 0) drawTrack(handle, target, windowWidth, windowHeight, now)
-        if (target != 0) drawScene(width, height)
+        if (target != 0) drawScene(width, height, hdr, pattern)
     }
 
     private fun drawTrack(handle: Long, target: Int, width: Int, height: Int, now: Long) {
@@ -92,13 +97,13 @@ internal class VisualPresentation {
         glDisable(GL_BLEND)
     }
 
-    private fun drawScene(width: Int, height: Int) {
+    private fun drawScene(width: Int, height: Int, hdr: HdrCalibration?, pattern: Boolean) {
         glBindFramebuffer(GL_FRAMEBUFFER, 0)
         glDrawBuffers(1, windowDrawBuffer, 0)
         glViewport(0, 0, width, height)
         glDisable(GL_BLEND)
         setSampleTransform(1f, 0f, 0f, 1f)
-        drawQuad(sceneTexture, 1f, 1f, 1f)
+        drawQuad(sceneTexture, 1f, 1f, 1f, hdr = hdr, pattern = pattern)
     }
 
     private fun setSampleTransform(xx: Float, yx: Float, xy: Float, yy: Float) {
@@ -109,7 +114,7 @@ internal class VisualPresentation {
     }
 
     private fun drawQuad(texture: Int, halfWidth: Float, halfHeight: Float, opacity: Float,
-                         offsetX: Float = 0f, offsetY: Float = 0f) {
+                         offsetX: Float = 0f, offsetY: Float = 0f, hdr: HdrCalibration? = null, pattern: Boolean = false) {
         glDisable(GL_SCISSOR_TEST)
         glDisable(GL_CULL_FACE)
         glDisable(GL_DEPTH_TEST)
@@ -123,12 +128,14 @@ internal class VisualPresentation {
         glUniform2f(offsetUniform, offsetX, offsetY)
         glUniformMatrix2fv(sampleTransformUniform, 1, false, sampleTransform, 0)
         glUniform1f(opacityUniform, opacity)
+        glUniform2f(hdrUniform, hdr?.paperWhite?.toFloat() ?: 0f, hdr?.peak?.toFloat() ?: 0f)
+        glUniform1i(patternUniform, if (pattern && hdr != null) 1 else 0)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4)
         glBindTexture(GL_TEXTURE_2D, 0)
         glUseProgram(0)
     }
 
-    private fun ensureScene(width: Int, height: Int): Int {
+    private fun ensureScene(width: Int, height: Int, hdr: Boolean): Int {
         if (sceneWidth == width && sceneHeight == height) return if (sceneFailed) 0 else sceneFramebuffer
         releaseScene()
         sceneWidth = width
@@ -139,7 +146,7 @@ internal class VisualPresentation {
         // the off-screen pass preserves feedback on both 8-bit and 10-bit displays.
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0)
         glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, GL_BACK, GL_FRAMEBUFFER_ATTACHMENT_RED_SIZE, ids, 0)
-        val wideColor = ids[0] > 8
+        val wideColor = !hdr && ids[0] > 8
         val format = if (wideColor) GL_RGB10_A2 else GL_RGBA8
         val type = if (wideColor) GL_UNSIGNED_INT_2_10_10_10_REV else GL_UNSIGNED_BYTE
         glTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0, GL_RGBA, type, null)
@@ -190,6 +197,8 @@ internal class VisualPresentation {
                 offsetUniform = glGetUniformLocation(program, "offset")
                 sampleTransformUniform = glGetUniformLocation(program, "sampleTransform")
                 opacityUniform = glGetUniformLocation(program, "opacity")
+                hdrUniform = glGetUniformLocation(program, "hdr")
+                patternUniform = glGetUniformLocation(program, "calibrationPattern")
             }
         }
         if (vertex != 0) glDeleteShader(vertex)
@@ -257,12 +266,41 @@ internal class VisualPresentation {
             uniform mat2 sampleTransform;
             uniform sampler2D image;
             uniform float opacity;
+            uniform vec2 hdr;
+            uniform bool calibrationPattern;
+
+            vec3 pq(vec3 nits) {
+                vec3 p = pow(clamp(nits / 10000.0, 0.0, 1.0), vec3(0.1593017578125));
+                return pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), vec3(78.84375));
+            }
+
+            vec3 hdrColor(vec3 rgb) {
+                vec3 linear = mix(rgb / 12.92, pow((rgb + 0.055) / 1.055, vec3(2.4)),
+                    step(vec3(0.04045), rgb));
+                float highlight = pow(max(max(linear.r, linear.g), linear.b), 3.0);
+                vec3 bt2020 = mat3(
+                    0.627404, 0.069097, 0.016391,
+                    0.329283, 0.919540, 0.088013,
+                    0.043313, 0.011362, 0.895595) * linear;
+                return pq(bt2020 * mix(hdr.x, hdr.y, highlight));
+            }
+
             void main() {
                 vec2 uv = sampleTransform * centered + 0.5;
                 if (any(lessThan(uv, vec2(0.0))) || any(greaterThan(uv, vec2(1.0)))) {
                     color = vec4(0.0, 0.0, 0.0, 1.0);
                 } else {
                     color = texture(image, uv) * opacity;
+                    if (hdr.x > 0.0) {
+                        color.rgb = hdrColor(clamp(color.rgb, 0.0, 1.0));
+                        if (calibrationPattern) {
+                            float band = floor(clamp((uv.x - 0.1) / 0.8, 0.0, 0.999) * 5.0);
+                            float nits = band < 3.0 ? hdr.x * (0.18 + band * 0.41)
+                                : mix(hdr.x, hdr.y, (band - 2.0) / 2.0);
+                            bool inside = uv.x > 0.1 && uv.x < 0.9 && uv.y > 0.55 && uv.y < 0.86;
+                            color.rgb = pq(vec3(inside ? nits : hdr.x * 0.04));
+                        }
+                    }
                 }
             }
         """.trimIndent()
