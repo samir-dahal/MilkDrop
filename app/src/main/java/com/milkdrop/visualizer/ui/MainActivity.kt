@@ -286,6 +286,19 @@ open class MainActivity : AppCompatActivity() {
             castingController?.refreshReceiverName()
         }
 
+    private var reopenCastChooser = false
+    private val castScanPermissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+            reopenCastChooser = true
+            if (foreground) showCastChooserAfterPermission()
+        }
+
+    private fun showCastChooserAfterPermission() {
+        if (!reopenCastChooser) return
+        reopenCastChooser = false
+        castingController?.showChooser()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setImmersiveFullscreen()
@@ -413,6 +426,10 @@ open class MainActivity : AppCompatActivity() {
             onNamePermissionNeeded = { permissions ->
                 Toast.makeText(this, R.string.cast_name_permission, Toast.LENGTH_LONG).show()
                 castNamePermissionsLauncher.launch(permissions)
+            },
+            onScanPermissionNeeded = { permissions ->
+                Toast.makeText(this, R.string.cast_scan_permission, Toast.LENGTH_LONG).show()
+                castScanPermissionsLauncher.launch(permissions)
             })
         binding.btnCast.setOnClickListener { castingController?.chooseOrStop() }
         androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.btnCast, getText(R.string.cast_start))
@@ -1263,6 +1280,7 @@ open class MainActivity : AppCompatActivity() {
         if (binding.settingsSheet.isVisible) refreshSettingsInfo.run()
         if (!launchedFromAmbientPicker) surfaceView.onResume()
         castingController?.start()
+        showCastChooserAfterPermission()
         tvReceiver?.start()
         if (resumeAudioAfterReceiver) {
             resumeAudioAfterReceiver = false

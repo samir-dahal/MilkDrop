@@ -187,7 +187,7 @@ The playback buttons, Live Wallpaper, Daydream, and touch gestures remain availa
 
 ### Test the HDR, texture, and wireless display changes
 
-The signed test artifact, `MilkDrop-v3-WIP-Universal-HDR-Wireless.apk`, is
+The signed test artifact, `MilkDrop-v3-WIP-Universal-Cast-Picker.apk`, is
 **81.36 MiB** (85,314,988 bytes) after lossless ZIP recompression. All 775 payload
 entries matched the Gradle output byte for byte. Signature and alignment checks
 passed with the same test key, Android 5.0 minimum, and LibVLC on all four ABIs.
@@ -198,11 +198,14 @@ passed with the same test key, Android 5.0 minimum, and LibVLC on all four ABIs.
 - Set **Video texture decoder** to **LibVLC** and play a preset that uses a
   widescreen clip. Check in both orientations that the preset receives the whole
   frame. Repeat using ExoPlayer with the same preset and clip to compare the framing.
-- Pair a compatible display from **Settings → Wireless display / Miracast…** and
-  return to MilkDrop. If Android exposes a presentation display, the receiver
-  shows the visualizer while the phone keeps its controls. Check that **Stop cast**
-  returns to local playback. Test a Google Cast or MilkDrop Live receiver separately
-  if one is available.
+- On Android 11 or newer, open **Cast** with a wireless display ready to pair. Allow
+  Nearby devices or Location access when requested. Check that peers advertising wireless
+  display receiver support appear by name below Google Cast receivers. Check that results
+  added after the picker opens use the active font and theme. Tap a device marked
+  **Pair in Settings** to complete pairing in Android, then return to MilkDrop. If a
+  display is visible only in Android, use **Settings → Wireless display / Miracast…**.
+  Check that an Android presentation display shows visuals while the phone keeps its
+  controls, and that **Stop cast** returns to local playback.
 
 ### Previous optimized universal test APK
 

@@ -21,6 +21,10 @@ internal class SystemDisplayRoutes(private val context: Context) {
 
     fun stopObserving(callback: MediaRouter.Callback) = router.removeCallback(callback)
 
+    fun selectedPresentationDisplay(): Display? =
+        router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO).presentationDisplay
+            ?.takeIf { it.isValid && it.displayId != Display.DEFAULT_DISPLAY }
+
     fun select(route: MediaRouter.RouteInfo): Boolean = runCatching {
         router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, route)
         router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO) === route

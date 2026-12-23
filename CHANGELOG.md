@@ -52,8 +52,12 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 - Apply HDR to the renderer surface and keep the activity controls in SDR.
 - Fill the preset video texture with the decoded LibVLC frame so presets control its projection.
-- List Android wireless display routes first in Cast and add the system wireless display
-  picker to Settings. Google Cast and MilkDrop Live remain available for compatible receivers.
+- List Google Cast receivers first and collapse duplicate Google Cast routes with the same
+  receiver ID. Apply the active theme and font to receiver rows as they are discovered.
+  Keep the system wireless display shortcut in Settings. On Android 11 and newer, scan for Wi-Fi Direct display receivers
+  when Cast opens and list devices that advertise receiver support. Detected peers without a
+  selectable route open Android Settings for pairing. Prefer the selected system display
+  on return. Google Cast and MilkDrop Live remain available for compatible receivers.
 
 - Show **Cast** only when a supported receiver is discovered or a cast is in
   progress. Change the label to **Connecting…** and then **Stop cast**. Restore

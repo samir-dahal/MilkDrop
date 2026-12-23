@@ -246,21 +246,27 @@ disappears.
   devices can prevent playback. The Default Media Receiver controls its startup logo;
   the custom receiver replaces the app's player UI but cannot suppress Google's earlier
   application-launch screen. Neither path guarantees zero latency.
-- **Miracast / Wireless Display and external displays:** Cast lists compatible system
-  displays and routes first. Open **Settings → Wireless display / Miracast…** to reach
-  Android's picker even before the Cast button appears. The shortcut is also in the Cast
-  picker and can open connection settings if Android lacks a dedicated picker.
-  Connect there and return to MilkDrop;
-  it automatically uses a supported connected display for visuals. Samsung TVs seen in
-  Smart View may appear only in that system picker until connected. This requires no
+- **Miracast / Wireless Display and external displays:** Cast lists Google Cast receivers
+  first, followed by system displays, wireless display peers, and MilkDrop Live. All rows
+  follow the active appearance and font, including devices found after the picker opens.
+  Open **Settings → Wireless display / Miracast…** to reach
+  Android's picker even before the Cast button appears. The shortcut can open connection
+  settings if Android lacks a dedicated picker. Cast lists Android video routes and
+  connected presentation displays. On Android 11 and newer, opening Cast also scans
+  for Wi-Fi Direct peers that advertise wireless display receiver support. Allow Nearby
+  devices on Android 13 and newer, or Location access on Android 11–12, for this scan.
+  Selecting a detected receiver marked **Pair in Settings** opens Android's picker.
+  Samsung Smart View and other system pickers may still show displays whose receiver
+  details Android does not share with apps. Connect there and return to MilkDrop to
+  use a supported connected display for visuals. This requires no
   MilkDrop installation on the TV. The phone's firmware and TV must support Miracast;
   the app cannot add that protocol to a phone that lacks it. If the system only offers
   whole-screen mirroring without a presentation display, it mirrors the phone's UI too.
   Stop cast requests disconnection through Android's route APIs and checks whether the display
   actually disappears. If firmware keeps mirroring, MilkDrop opens system connection settings
   so you can finish disconnecting, and keeps reporting the connection until it ends. The system
-  three-dot Wireless display toggle and its wording belong to Android Settings; MilkDrop cannot
-  rename it or directly enable/disable that protected system setting.
+  **Enable wireless display** menu item belongs to the phone's system picker. It is
+  controlled by Android or the device manufacturer.
   Receiver names come from the selected route/display or, when available, the connected
   Wi-Fi Direct peer. If Android hides the name, MilkDrop may ask for optional Nearby devices
   access (Android 13+) or Location access (Android 6–12) to identify that existing connection.

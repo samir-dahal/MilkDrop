@@ -84,8 +84,12 @@ internal class MilkDropCard(
         return button
     }
 
-    override fun show() {
+    fun applyContentFont() {
         uiFont?.apply(content)
+    }
+
+    override fun show() {
+        applyContentFont()
         super.show()
         window?.let {
             it.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))

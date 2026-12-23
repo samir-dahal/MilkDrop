@@ -12,6 +12,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
 import android.util.Log
 import android.view.Display
 import android.view.SurfaceHolder
@@ -55,6 +59,7 @@ class CastingController(
     private val onState: (State) -> Unit,
     private val onError: () -> Unit,
     private val onNamePermissionNeeded: (Array<String>) -> Unit = {},
+    private val onScanPermissionNeeded: (Array<String>) -> Unit = {},
 ) : Closeable {
     data class State(val available: Boolean, val device: String? = null,
         val connecting: Boolean = false, val casting: Boolean = false,
@@ -66,6 +71,9 @@ class CastingController(
     private val displays = requireNotNull(ContextCompat.getSystemService(context, DisplayManager::class.java))
     private val systemRoutes = SystemDisplayRoutes(context)
     private val connectedPeer = ConnectedDisplayPeer(context)
+    private val wirelessDiscovery = WirelessDisplayDiscovery(context)
+    private var wirelessPeers = emptyList<String>()
+    private var scanPermissionRequested = false
     private var peerName: Pair<Int, String>? = null
     private var peerQueryActive = false
     private var peerQueryAttempts = 0
@@ -121,7 +129,7 @@ class CastingController(
         class Route(val route: MediaRouter.RouteInfo) : Choice(route.name)
         class SystemRoute(val route: PlatformMediaRouter.RouteInfo, name: String) : Choice(name)
         class Connected(val display: Display, name: String) : Choice(name)
-        class WirelessSettings(name: String) : Choice(name)
+        class WirelessPeer(name: String) : Choice(name)
     }
     private var choices: List<Choice> = emptyList()
     private var directDevices: List<DirectCastDevice> = emptyList()
@@ -152,6 +160,10 @@ class CastingController(
         }
         override fun onRouteChanged(r: PlatformMediaRouter, route: PlatformMediaRouter.RouteInfo) {
             if (selectedSystemRoute === route && !route.isEnabled) stop() else refresh()
+        }
+        override fun onRouteSelected(r: PlatformMediaRouter, type: Int, route: PlatformMediaRouter.RouteInfo) {
+            refresh()
+            adoptConnectedDisplay()
         }
         override fun onRouteUnselected(r: PlatformMediaRouter, type: Int, route: PlatformMediaRouter.RouteInfo) {
             if (selectedSystemRoute === route) stop(selectLocal = false)
@@ -250,6 +262,8 @@ class CastingController(
         main.removeCallbacks(checkDisconnect)
         displays.unregisterDisplayListener(displayEvents)
         directDiscovery.stop()
+        wirelessDiscovery.close()
+        wirelessPeers = emptyList()
         chooser?.dismiss(); chooser = null
         router.removeCallback(routes)
         systemRoutes.stopObserving(platformRoutes)
@@ -259,6 +273,19 @@ class CastingController(
     fun chooseOrStop() {
         if (!started || chooser != null) return
         if (device != null || pendingDisconnect != null) { requestStop(); return }
+        if (wirelessDiscovery.isSupported && !scanPermissionRequested && WirelessDisplaySettings.available(context)) {
+            val missing = connectedPeer.missingPermissions()
+            if (missing.isNotEmpty()) {
+                scanPermissionRequested = true
+                onScanPermissionNeeded(missing)
+                return
+            }
+        }
+        showChooser()
+    }
+
+    fun showChooser() {
+        if (!started || chooser != null || device != null || pendingDisconnect != null) return
         refresh()
         val style = AppearancePreferences(context).read()
         val card = MilkDropCard(context, style, context.getText(R.string.cast_choose_device), compact = true)
@@ -270,11 +297,19 @@ class CastingController(
             chooser = null
             chooserRows = null
             displayedChoices = emptyList()
+            wirelessDiscovery.close()
+            wirelessPeers = emptyList()
             if (started) discover(active = false)
         }
         updateChooser(force = true)
         card.show()
         discover(active = true)
+        if (connectedPeer.missingPermissions().isEmpty() && WirelessDisplaySettings.available(context)) {
+            wirelessDiscovery.start { names ->
+                wirelessPeers = names
+                refresh()
+            }
+        }
     }
 
     private fun updateChooser(force: Boolean = false) {
@@ -285,7 +320,7 @@ class CastingController(
         displayedChoices = newChoices
         rows.removeAllViews()
         val style = AppearancePreferences(context).read()
-        if (choices.none { it !is Choice.WirelessSettings }) {
+        if (choices.isEmpty()) {
             rows.addView(TextView(context).apply {
                 setText(R.string.cast_scanning_devices)
                 setTextColor(style.secondary)
@@ -295,25 +330,49 @@ class CastingController(
         }
         choices.forEachIndexed { index, choice ->
             rows.addView(Button(context).apply {
-                text = choice.name
+                val detail = when (choice) {
+                    is Choice.WirelessPeer -> R.string.cast_wireless_pair_device
+                    is Choice.Route -> if (CastDevice.getFromBundle(choice.route.extras) != null)
+                        R.string.cast_google_receiver else R.string.cast_wireless_device
+                    is Choice.SystemRoute, is Choice.Connected -> R.string.cast_wireless_device
+                    is Choice.Direct -> null
+                }
+                text = detail?.let {
+                    val label = context.getString(it)
+                    SpannableString(choice.name + "\n" + label).apply {
+                        val start = choice.name.length + 1
+                        setSpan(RelativeSizeSpan(.85f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        setSpan(ForegroundColorSpan(style.secondary), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                } ?: choice.name
                 isAllCaps = false
+                setSingleLine(false)
                 minimumHeight = context.dp(48)
+                minHeight = context.dp(48)
+                stateListAnimator = null
+                backgroundTintList = null
                 background = style.control(context, filled = true)
                 setTextColor(style.primary)
                 gravity = android.view.Gravity.START or android.view.Gravity.CENTER_VERTICAL
-                setPadding(context.dp(14), 0, context.dp(14), 0)
+                setPadding(context.dp(14), context.dp(8), context.dp(14), context.dp(8))
                 setOnClickListener {
                     val selected = choices.getOrNull(index) ?: return@setOnClickListener
+                    // Release the scan before Android Settings starts its own discovery.
+                    wirelessDiscovery.close()
                     chooser?.dismiss()
                     choose(selected)
                 }
-            }, LinearLayout.LayoutParams(-1, -2))
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = context.dp(4)
+            })
         }
+        chooser?.applyContentFont()
         if (oldFocus >= 0) rows.getChildAt(oldFocus.coerceAtMost(rows.childCount - 1))?.requestFocus()
     }
 
     private fun choose(choice: Choice) {
         when (choice) {
+            is Choice.WirelessPeer -> if (!openWirelessDisplaySettings()) onError()
             is Choice.Direct -> startDirectStream(choice.device)
             is Choice.Route -> if (choice.route.isEnabled) {
                 selectedMediaRoute = choice.route
@@ -338,9 +397,6 @@ class CastingController(
                 begin(choice.name)
                 showPresentation(choice.display)
             }
-            is Choice.WirelessSettings -> if (!openWirelessDisplaySettings()) {
-                Toast.makeText(context, R.string.cast_wireless_unavailable, Toast.LENGTH_LONG).show()
-            }
         }
     }
 
@@ -354,8 +410,11 @@ class CastingController(
     private fun discover(active: Boolean) {
         router.removeCallback(routes)
         if (started) systemRoutes.observe(platformRoutes, active)
-        if (started) router.addCallback(selector, routes, if (active)
-            MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN else MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+        if (started) {
+            router.addCallback(selector, routes, if (active)
+                MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN else MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
+            refresh()
+        }
     }
 
     private fun begin(name: String) {
@@ -386,14 +445,16 @@ class CastingController(
         }
         val wirelessRoutes = displays.map { Choice.Connected(it, displayName(it)) } + nativeRoutes + presentationRoutes
         val liveReceivers = directDevices.map { Choice.Direct(it, context.getString(R.string.cast_live_device, it.name)) }
-        val receivers = wirelessRoutes + liveReceivers + googleRoutes
-        val systemSettings = if (WirelessDisplaySettings.available(context))
-            listOf(Choice.WirelessSettings(context.getString(R.string.cast_wireless_settings))) else emptyList()
-        choices = wirelessRoutes + systemSettings + liveReceivers + googleRoutes
+        val routedWirelessNames = wirelessRoutes.map { it.name.lowercase() }.toSet()
+        val nearbyWireless = wirelessPeers.filter { it.lowercase() !in routedWirelessNames }
+            .map { Choice.WirelessPeer(it) }
+        val castReceivers = googleRoutes.distinctBy {
+            CastDevice.getFromBundle(it.route.extras)?.deviceId?.takeIf(String::isNotBlank) ?: it.route.id
+        }
+        choices = castReceivers + wirelessRoutes + nearbyWireless + liveReceivers
         updateChooser()
-        // A settings shortcut isn't a discovered receiver: keep the floating button honest.
         val ending = pendingDisconnect
-        onState(State(started && receivers.isNotEmpty(), ending?.name ?: device,
+        onState(State(started && choices.isNotEmpty(), ending?.name ?: device,
             connecting || ending?.let { !it.prompted } == true, casting || ending != null, ending != null,
             presentation != null || ending != null, session != null && !CastReceiverConfig.custom))
         resolvePeerName()
@@ -459,7 +520,10 @@ class CastingController(
         if (device != null) return
         val connected = connectedDisplays()
         suppressedDisplays.retainAll(connected.map { it.displayId }.toSet())
-        val display = connected.firstOrNull { it.displayId !in suppressedDisplays } ?: return
+        val selected = systemRoutes.selectedPresentationDisplay()
+        val display = selected?.takeIf { it.displayId !in suppressedDisplays }
+            ?: connected.firstOrNull { it.displayId !in suppressedDisplays }
+            ?: return
         begin(displayName(display)); showPresentation(display)
     }
 
