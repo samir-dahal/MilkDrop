@@ -219,9 +219,12 @@ visualizer controls. Choose a TV or projector from the device picker. The button
 session ends it returns to **Cast** if a receiver is still available. The button hides
 with the controls and while Settings or **Preset list** is open.
 
-The phone shows the receiver name. Single-finger swipes use the preset shortcuts
-while casting if **Swipe gestures** is enabled. Multi-touch drawing and shader pointer
-input pause during the session.
+The phone shows the receiver name. The selected touch mode stays active while
+casting. With **Draw waveforms** selected, draw with multiple fingers on the phone and
+see the waveforms on the receiver, even when your fingers cross the cast status
+card. Pinch and twist work in **Zoom & Rotate**, and shader pointer input remains
+available. Outside drawing mode, single-finger swipes use the preset shortcuts
+when **Swipe gestures** is enabled.
 
 When **Show FPS** is enabled, the counter uses the theme accent and sits to the left of Cast.
 It returns to the right edge when Cast hides. The row shifts as the preset title appears or
@@ -229,7 +232,7 @@ disappears.
 
 - **MilkDrop Live (recommended for live visuals):** install this version of MilkDrop on an
   Android TV/projector and keep the TV app open. Connect both devices to the same local
-  network, then choose **TV name (MilkDrop Live)** on the phone. No Google Play services are
+  network, then choose the TV with the **MilkDrop Live** subtitle on the phone. No Google Play services are
   required for this path. Direct H.264 decoding, decoder feedback and a bounded frame queue
   avoid the video player's multi-second playback buffer. Slow connections drop stale frames
   and recover at a fresh key frame; actual latency still depends on Wi-Fi and the TV decoder.

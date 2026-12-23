@@ -26,7 +26,7 @@
     <string name="engine_upstream_info">Bundled upstream version: %1$s ◉ Commit:\n%2$s</string>
     <string name="engine_snapshot_description">FPS is the measured rendering rate, not the selected frame-rate limit or the playback rate on a casting receiver. The version and commit identify the upstream projectM source bundled with this app; MilkDrop’s patches are applied on top. Engine updates come with app updates.</string>
     <string name="cast_start">Cast</string>
-    <string name="cast_live_device">%1$s (MilkDrop Live)</string>
+    <string name="cast_live_device">MilkDrop Live</string>
     <string name="cast_receiving">Receiving visuals…</string>
     <string name="cast_receiving_from">Connecting to %1$s…\nPress Back to stop receiving.</string>
     <string name="cast_stop">Stop cast</string>

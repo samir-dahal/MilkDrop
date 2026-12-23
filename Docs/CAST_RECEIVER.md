@@ -16,12 +16,15 @@ for choosing and stopping each connection type.
 changes to **Connecting…** and **Stop cast** as the session starts. When the session
 ends, **Cast** returns if a receiver is still available. With **Swipe gestures**
 enabled, swipe right or left to change presets, up to open **Preset list**, or down
-to toggle shuffle. Casting pauses multi-touch drawing and shader pointer input.
+to toggle shuffle when drawing mode is off. Multi-touch drawing, pinch and twist,
+and shader pointer input remain active on the sender while it casts. A gesture
+that starts on the visualizer or the cast status card keeps all of its fingers
+as it crosses between them. The **Stop cast** button still handles ordinary taps.
 
 On an Android TV or projector that lacks working OpenGL ES 3.0, choose **Switch
 to Live Receiver** on the graphics support screen. Leave the receiver screen open,
-connect both devices to the same network, then select **TV name (MilkDrop Live)**
-from **Cast** on the phone. The receiver needs AVC (H.264) decoding. Use **Back**
+connect both devices to the same network, then select the TV with the **MilkDrop Live** subtitle
+in **Cast** on the phone. The receiver needs AVC (H.264) decoding. Use **Back**
 on the TV remote or **Stop cast** on the phone to end the session. Cast output uses
 SDR, regardless of the phone's local HDR setting.
 

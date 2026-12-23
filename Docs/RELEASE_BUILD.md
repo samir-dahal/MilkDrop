@@ -214,7 +214,7 @@ Test with the same build installed on the phone and TV.
 - On the Philips Ambilight UHD Android TV (2021/22), open **Settings** and
   **Preset list**. Verify that headings, focus outlines, and edge controls remain
   visible. Navigate from the Settings toolbar into the first row with the D-pad.
-- Cast from the phone to **TV name (MilkDrop Live)**. Verify that the first frame
+- Cast from the phone to the TV with the **MilkDrop Live** subtitle. Verify that the first frame
   appears on the TV, playback continues, and **Stop cast** restores local visuals.
   If the initial stream fails, check whether the lower-resolution retry displays
   video. The Philips black-screen fix still needs this hardware check.
@@ -223,6 +223,16 @@ Test with the same build installed on the phone and TV.
   below it. A parser regression check confirmed that the repaired shader
   generates the intended scalar horizon expression. The visual comparison
   still needs a device check.
+
+### Casting touch checks
+
+- Set **Multi-touch mode** to **Draw waveforms** on the sender and start a cast. Draw with two
+  fingers on the phone, cross the cast status card, and lift one finger at a
+  time. Check that the receiver shows both waveforms, then only the remaining
+  finger's waveform. Check that drawing does not trigger preset swipes.
+- Switch to **Zoom & Rotate** and try pinch and twist while casting. Enable
+  **Swipe gestures** and verify that a single-finger swipe still changes
+  presets. Tap **Stop cast** to confirm the status card button still works.
 
 ### Previous optimized universal test APK
 

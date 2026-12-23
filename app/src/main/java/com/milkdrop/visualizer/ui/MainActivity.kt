@@ -209,6 +209,7 @@ open class MainActivity : AppCompatActivity() {
     private val consumedRemoteKeys = mutableSetOf<Int>()
     private var activeTouchPointer = -1
     private val pointerWindowOrigin = IntArray(2)
+    private val touchTargetOrigin = IntArray(2)
 
     /** Set while code (not the user) changes a setting's selection, so its listener ignores it. */
     private var updatingControls = false
@@ -410,14 +411,11 @@ open class MainActivity : AppCompatActivity() {
                 updateFrameRateOptions()
                 applyFrameRate()
             }
-            if (!wasCasting && castingFrameRateLimited()) {
-                touchInput.endGesture()
-                activeTouchPointer = -1
-                surfaceView.milkDropRenderer.clearPointer()
-            }
             updateCastButton()
             updateHdrSettings()
             binding.castStatus.isVisible = state.casting && !receivingLive
+            // A gesture begun on the canvas or status card keeps all of its fingers.
+            binding.root.isMotionEventSplittingEnabled = !binding.castStatus.isVisible
             binding.castDeviceName.text = state.device
             binding.castControlMessage.setText(when {
                 state.disconnecting && !state.connecting -> R.string.cast_finish_disconnect
@@ -1034,6 +1032,8 @@ open class MainActivity : AppCompatActivity() {
             castingController?.pause()
             audioCaptureManager.stopAll()
             touchInput.endGesture()
+            activeTouchPointer = -1
+            surfaceView.milkDropRenderer.clearPointer()
             surfaceView.onPause()
             overlays.setVisible(binding.settingsSheet, false, OverlayMotion.Edge.FADE)
             overlays.setVisible(binding.playlistPanel, false, OverlayMotion.Edge.FADE)
@@ -1330,7 +1330,7 @@ open class MainActivity : AppCompatActivity() {
 
     /** Observe at the Activity boundary so buttons, sliders and the preset list still feed touches. */
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        if (::surfaceView.isInitialized && !castingFrameRateLimited()) {
+        if (::surfaceView.isInitialized && !receivingLive) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     activeTouchPointer = event.getPointerId(event.actionIndex)
@@ -1363,7 +1363,7 @@ open class MainActivity : AppCompatActivity() {
     }
 
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
-        if (::surfaceView.isInitialized && !castingFrameRateLimited() && event.isFromSource(InputDevice.SOURCE_MOUSE)) {
+        if (::surfaceView.isInitialized && !receivingLive && event.isFromSource(InputDevice.SOURCE_MOUSE)) {
             when (event.actionMasked) {
                 MotionEvent.ACTION_HOVER_ENTER, MotionEvent.ACTION_HOVER_MOVE,
                 MotionEvent.ACTION_BUTTON_PRESS, MotionEvent.ACTION_BUTTON_RELEASE -> {
@@ -1392,9 +1392,17 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun updateVisualTouch(view: View, event: MotionEvent) {
-        val mode = if (castingFrameRateLimited() || binding.settingsSheet.isVisible || binding.playlistPanel.isVisible)
+        val mode = if (receivingLive || binding.settingsSheet.isVisible || binding.playlistPanel.isVisible)
             TouchMode.OFF else settings.touchMode
-        touchInput.onTouch(event, view.width, view.height, mode)
+        if (view === surfaceView) {
+            touchInput.onTouch(event, view.width, view.height, mode)
+        } else {
+            view.getLocationInWindow(touchTargetOrigin)
+            surfaceView.getLocationInWindow(pointerWindowOrigin)
+            touchInput.onTouch(event, surfaceView.width, surfaceView.height, mode,
+                offsetX = touchTargetOrigin[0] - pointerWindowOrigin[0],
+                offsetY = touchTargetOrigin[1] - pointerWindowOrigin[1])
+        }
     }
 
     override fun onPause() {
@@ -1464,6 +1472,7 @@ open class MainActivity : AppCompatActivity() {
             if (binding.playlistPanel.isVisible) return@setOnClickListener
             if (binding.settingsSheet.isVisible) closeSettingsSheet() else toggleControlBar()
         }
+        binding.castStatus.isMotionEventSplittingEnabled = false
         for (target in listOf<View>(surfaceView, binding.castStatus)) {
             target.isFocusable = false
             target.isSoundEffectsEnabled = false
@@ -1471,10 +1480,10 @@ open class MainActivity : AppCompatActivity() {
             target.setOnTouchListener(VisualizationTouchListener(this,
                 canSwipe = {
                     settings.swipeGesturesEnabled &&
-                        (castingFrameRateLimited() || target !== surfaceView || settings.touchMode != TouchMode.DRAW) &&
+                        settings.touchMode != TouchMode.DRAW &&
                         !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible
                 },
-                onFingerTouch = if (target === surfaceView) ::updateVisualTouch else null,
+                onFingerTouch = ::updateVisualTouch,
                 onSwipe = { swipe ->
                     when (swipe) {
                         VisualizationTouchListener.Swipe.LEFT -> surfaceView.milkDropRenderer.requestNavigation(Navigation.Next)

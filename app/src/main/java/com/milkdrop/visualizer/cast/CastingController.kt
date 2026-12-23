@@ -125,7 +125,7 @@ class CastingController(
     private var chooserRows: LinearLayout? = null
     private var displayedChoices = emptyList<Pair<Class<out Choice>, String>>()
     private sealed class Choice(val name: String) {
-        class Direct(val device: DirectCastDevice, name: String) : Choice(name)
+        class Direct(val device: DirectCastDevice) : Choice(device.name)
         class Route(val route: MediaRouter.RouteInfo) : Choice(route.name)
         class SystemRoute(val route: PlatformMediaRouter.RouteInfo, name: String) : Choice(name)
         class Connected(val display: Display, name: String) : Choice(name)
@@ -335,16 +335,14 @@ class CastingController(
                     is Choice.Route -> if (CastDevice.getFromBundle(choice.route.extras) != null)
                         R.string.cast_google_receiver else R.string.cast_wireless_device
                     is Choice.SystemRoute, is Choice.Connected -> R.string.cast_wireless_device
-                    is Choice.Direct -> null
+                    is Choice.Direct -> R.string.cast_live_device
                 }
-                text = detail?.let {
-                    val label = context.getString(it)
-                    SpannableString(choice.name + "\n" + label).apply {
-                        val start = choice.name.length + 1
-                        setSpan(RelativeSizeSpan(.85f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                        setSpan(ForegroundColorSpan(style.secondary), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-                    }
-                } ?: choice.name
+                val label = context.getString(detail)
+                text = SpannableString(choice.name + "\n" + label).apply {
+                    val start = choice.name.length + 1
+                    setSpan(RelativeSizeSpan(.85f), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    setSpan(ForegroundColorSpan(style.secondary), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                }
                 isAllCaps = false
                 setSingleLine(false)
                 minimumHeight = context.dp(48)
@@ -444,7 +442,7 @@ class CastingController(
                 nativeRoutes.none { it.name.equals(route.name, ignoreCase = true) }
         }
         val wirelessRoutes = displays.map { Choice.Connected(it, displayName(it)) } + nativeRoutes + presentationRoutes
-        val liveReceivers = directDevices.map { Choice.Direct(it, context.getString(R.string.cast_live_device, it.name)) }
+        val liveReceivers = directDevices.map { Choice.Direct(it) }
         val routedWirelessNames = wirelessRoutes.map { it.name.lowercase() }.toSet()
         val nearbyWireless = wirelessPeers.filter { it.lowercase() !in routedWirelessNames }
             .map { Choice.WirelessPeer(it) }

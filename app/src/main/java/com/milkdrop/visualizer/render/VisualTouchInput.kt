@@ -22,7 +22,8 @@ internal class VisualTouchInput(private val renderer: MilkDropRenderer) {
     private var pinch: Pinch? = null
     private val colors = mutableMapOf<Int, Int>()
 
-    fun onTouch(event: MotionEvent, width: Int, height: Int, mode: TouchMode) {
+    fun onTouch(event: MotionEvent, width: Int, height: Int, mode: TouchMode,
+                offsetX: Int = 0, offsetY: Int = 0) {
         if (width <= 0 || height <= 0 || mode == TouchMode.OFF) {
             endGesture()
             return
@@ -45,8 +46,8 @@ internal class VisualTouchInput(private val renderer: MilkDropRenderer) {
         if (mode == TouchMode.DRAW) {
             renderer.fingerTouches = (0 until event.pointerCount).mapNotNull { index ->
                 if (index == lifted || event.getToolType(index) != MotionEvent.TOOL_TYPE_FINGER) return@mapNotNull null
-                val x = event.getX(index) / width
-                val y = 1f - event.getY(index) / height
+                val x = (event.getX(index) + offsetX) / width
+                val y = 1f - (event.getY(index) + offsetY) / height
                 if (x !in 0f..1f || y !in 0f..1f) return@mapNotNull null
                 val color = colors.getOrPut(event.getPointerId(index)) {
                     0x01000000 or (Color.HSVToColor(floatArrayOf(Random.nextFloat() * 360f, 0.85f, 1f)) and 0xffffff)

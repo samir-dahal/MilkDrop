@@ -6,6 +6,10 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ### Fixed
 
+- Keep the selected touch mode active while casting, including multi-finger
+  waveform drawing, pinch and twist, and shader pointer input. Preserve
+  multi-finger gestures across the cast status card and keep preset swipe
+  shortcuts available outside drawing mode.
 - Keep Android TV controls, Settings, and Preset list inside overscan-safe margins.
   Open Settings with its toolbar visible and its Close button focused.
 - Prevent MilkDrop Live receiver video from being hidden by the local renderer.
