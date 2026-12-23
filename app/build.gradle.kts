@@ -33,8 +33,6 @@ val castReceiverAppId = providers.gradleProperty("milkdropCastReceiverAppId")
 require(castReceiverAppId.isEmpty() || castReceiverAppId.matches(Regex("[0-9A-F]{8}"))) {
     "milkdropCastReceiverAppId must be an 8-digit hexadecimal Google Cast application ID"
 }
-val sideloadBuild = providers.gradleProperty("milkdropSideload").orNull == "true"
-val sideloadVersionName = "3.0.0"
 val compactVideo = providers.gradleProperty("milkdropCompactVideo").orNull == "true"
 val supportedAbis = listOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
 val selectedAbi = providers.gradleProperty("milkdropAbi").orNull
@@ -64,12 +62,8 @@ android {
         applicationId = "com.milkdrop.visualizer"
         minSdk = 21
         targetSdk = 35
-        versionCode = 5
-        versionName = "2.2.0"
-        if (sideloadBuild) {
-            versionCode = 8
-            versionName = sideloadVersionName
-        }
+        versionCode = 9
+        versionName = "3.0.0"
         buildConfigField("String", "PROJECTM_VERSION", "\"$projectmVersion\"")
         buildConfigField("String", "PROJECTM_EVAL_VERSION", "\"$projectmEvalVersion\"")
         buildConfigField("String", "PROJECTM_COMMIT", "\"$projectmCommit\"")

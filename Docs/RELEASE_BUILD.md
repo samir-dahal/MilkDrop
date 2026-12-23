@@ -166,12 +166,12 @@ Presets and textures must be supplied separately.
 Native code is optimized in both variants, but debug remains debuggable. Debugger attachment,
 logging and build differences can affect performance; identical FPS is not guaranteed.
 
-## v3 sideload build (work in progress)
+## v3 sideload build
 
 Build and lint the signed universal APK from PowerShell:
 
 ```powershell
-.\gradlew.bat :app:lintRelease :app:assembleRelease -PmilkdropSideload=true
+.\gradlew.bat :app:lintRelease :app:assembleRelease
 ```
 
 Gradle writes one APK to `app/build/outputs/apk/release/app-release.apk`. It includes
@@ -180,14 +180,14 @@ Media3 ExoPlayer and can use Android MediaPlayer. The measured Gradle output is
 **84.20 MiB**, mostly from the four native LibVLC libraries.
 
 The APK supports Android 5.0 and newer and keeps the existing application ID. A
-matching signing key allows an in-place update from a lower version code. The WIP
-build uses the local Android debug key. Track titles, artist names, and artwork
+matching signing key allows an in-place update from a lower version code. Version
+3.0.0 uses version code 9 and the local Android debug key for sideloading. Track titles, artist names, and artwork
 are temporarily removed, and the manifest omits Notification Access in all builds.
 The playback buttons, Live Wallpaper, Daydream, and touch gestures remain available.
 
-### Test the HDR, texture, and wireless display changes
+### Optimized release APK and device checks
 
-The signed test artifact, `MilkDrop-v3-WIP-Universal-Cast-Picker.apk`, is
+The signed release artifact, `MilkDrop-3.0.0.apk`, is
 **81.36 MiB** (85,314,988 bytes) after lossless ZIP recompression. All 775 payload
 entries matched the Gradle output byte for byte. Signature and alignment checks
 passed with the same test key, Android 5.0 minimum, and LibVLC on all four ABIs.
@@ -209,7 +209,7 @@ passed with the same test key, Android 5.0 minimum, and LibVLC on all four ABIs.
 
 ### Previous optimized universal test APK
 
-`MilkDrop-v3-WIP-Universal-Optimized.apk` is **81.32 MiB**, a 3.4% reduction from
+The earlier optimized test APK measured **81.32 MiB**, a 3.4% reduction from
 the measured Gradle output. This test artifact was produced after the Gradle
 build by losslessly recompressing its ZIP entries, aligning the archive, and
 signing it again with the same test key. The build command above produces the

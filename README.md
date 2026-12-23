@@ -17,19 +17,19 @@ A personal, sideloaded Android app that renders MilkDrop/projectM-style visuals 
 whatever audio is playing on the phone (YouTube, browser audio, games), using presets and
 textures loaded from external storage. Not intended for Play Store distribution.
 
-## v3 work in progress
+## MilkDrop 3.0.0
 
 **Wavluent** is the name of the redesigned interface in MilkDrop v3.
 
 The standard v3.0.0 sideload build is a single universal APK for Android 5.0 and
 newer. It includes ARM64, 32-bit ARM, x86, and x86-64, with ExoPlayer, LibVLC, and
-Android MediaPlayer. The current signed WIP is **81.36 MiB** and covers renderer-only
+Android MediaPlayer. The signed, optimized release APK is **81.36 MiB** and covers renderer-only
 HDR, LibVLC texture framing, and native wireless display routing. See the
-[v3 sideload build and device checks](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
+[v3 sideload build and device checks](Docs/RELEASE_BUILD.md#v3-sideload-build).
 
 Real-time track titles, artist names, and album artwork are temporarily removed.
 The APK omits the notification listener, and the previous, play/pause, and next
-buttons remain available. See the [Unreleased changelog](CHANGELOG.md#unreleased---v300-work-in-progress).
+buttons remain available. See the [3.0.0 changelog](CHANGELOG.md#300---2026-12-23).
 
 The first-run welcome card explains the gestures and links to BeatDrop Resources, MilkDrop
 MegaPack, and NestDrop's Cream of the Crop. It shows where to put presets, textures, and optional

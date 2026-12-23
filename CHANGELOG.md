@@ -2,7 +2,9 @@
 
 All notable changes to this app. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [Unreleased] - v3.0.0 work in progress
+## [Unreleased]
+
+## [3.0.0] - 2026-12-23
 
 ### Wavluent interface
 
@@ -91,8 +93,8 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 - Package ARM64, 32-bit ARM, x86, and x86-64 in one standard v3 sideload APK with
   LibVLC, ExoPlayer, and Android MediaPlayer. Keep Android 5.0 as the minimum.
   Single-architecture and compact builds are available through optional build flags.
-- Use lossless ZIP recompression for the signed universal WIP APK. The current
-  HDR and wireless display test build is 81.36 MiB, down from 84.20 MiB. Its payload
+- Use lossless ZIP recompression for the signed universal APK. The optimized
+  3.0.0 release is 81.36 MiB, down from 84.20 MiB. Its payload
   matches the Gradle APK byte for byte, including LibVLC on all four architectures.
 - Add Live Wallpaper and an interactive Daydream screensaver, including a shared
   single-preset picker and shared audio, graphics, and frame-rate limits. Hide the
@@ -490,7 +492,8 @@ in [#3](https://github.com/samir-dahal/MilkDrop/pull/3). Thank you!
 First build: projectM 4.1.7 visualizer with internal-audio and microphone capture, preset list
 with search, and tuned frame pacing for the Galaxy F15.
 
-[Unreleased]: https://github.com/samir-dahal/MilkDrop/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/samir-dahal/MilkDrop/compare/v3.0.0...HEAD
+[3.0.0]: https://github.com/samir-dahal/MilkDrop/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/samir-dahal/MilkDrop/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/samir-dahal/MilkDrop/compare/v1.1.0...v2.1.0
 [1.1.0]: https://github.com/samir-dahal/MilkDrop/compare/5c195a4...v1.1.0
