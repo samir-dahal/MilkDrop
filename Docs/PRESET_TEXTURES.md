@@ -25,6 +25,9 @@ An explicit choice is tried first, followed by the remaining decoders in Automat
 order. None requires a separate app. Video plays silently and loops. MilkDrop
 chooses a random start for seekable clips longer than two minutes.
 
+LibVLC fills the preset texture with the decoded frame. The preset controls how that
+texture fits the visualizer. Bars encoded in the source video remain part of the frame.
+
 ## Recognized extensions
 
 Animated images use `.gif` and `.webp`. Video lookup recognizes the following

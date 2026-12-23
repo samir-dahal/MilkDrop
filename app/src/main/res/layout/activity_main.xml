@@ -764,6 +764,7 @@
                     android:textSize="13sp" />
 
                 <Button android:id="@+id/btnControlsHelp" style="@style/SettingsNavigationRow" android:text="@string/controls_help" />
+                <Button android:id="@+id/btnWirelessDisplay" style="@style/SettingsNavigationRow" android:text="@string/cast_wireless_settings" />
 
                 <TextView android:id="@+id/appearanceSettingsHeading" style="@style/SettingsSectionHeading" android:text="@string/appearance_title" />
 

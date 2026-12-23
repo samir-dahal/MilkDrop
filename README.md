@@ -23,9 +23,9 @@ textures loaded from external storage. Not intended for Play Store distribution.
 
 The standard v3.0.0 sideload build is a single universal APK for Android 5.0 and
 newer. It includes ARM64, 32-bit ARM, x86, and x86-64, with ExoPlayer, LibVLC, and
-Android MediaPlayer. The signed, optimized WIP APK is **81.32 MiB**, down from
-**84.20 MiB** after lossless ZIP recompression. It includes the same app files
-and native libraries. See the [v3 sideload build instructions](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
+Android MediaPlayer. The current signed WIP is **81.36 MiB** and covers renderer-only
+HDR, LibVLC texture framing, and native wireless display routing. See the
+[v3 sideload build and device checks](Docs/RELEASE_BUILD.md#v3-sideload-build-work-in-progress).
 
 Real-time track titles, artist names, and album artwork are temporarily removed.
 The APK omits the notification listener, and the previous, play/pause, and next
@@ -246,10 +246,11 @@ disappears.
   devices can prevent playback. The Default Media Receiver controls its startup logo;
   the custom receiver replaces the app's player UI but cannot suppress Google's earlier
   application-launch screen. Neither path guarantees zero latency.
-- **Miracast / Wireless Display and external displays:** supported when Android exposes the
-  display as a video route or connected presentation display. Use **Wireless display / Miracast…**
-  in the Cast picker to open the phone's system picker (or connection
-  settings if a dedicated picker is unavailable). Connect there and return to MilkDrop;
+- **Miracast / Wireless Display and external displays:** Cast lists compatible system
+  displays and routes first. Open **Settings → Wireless display / Miracast…** to reach
+  Android's picker even before the Cast button appears. The shortcut is also in the Cast
+  picker and can open connection settings if Android lacks a dedicated picker.
+  Connect there and return to MilkDrop;
   it automatically uses a supported connected display for visuals. Samsung TVs seen in
   Smart View may appear only in that system picker until connected. This requires no
   MilkDrop installation on the TV. The phone's firmware and TV must support Miracast;
@@ -440,8 +441,9 @@ background and picks up added or removed presets automatically.
 
 Enable **HDR output** after **Screen-Dependent Render Mode** on Android 8 or newer
 with an HDR10 display and a compatible 10-bit EGL surface. Switching modes replaces
-the display surface and keeps the current preset and renderer state. MilkDrop uses
-SDR if HDR setup fails.
+only the renderer's display surface and keeps the current preset and renderer state.
+MilkDrop's controls stay in SDR. Android still manages the physical panel's brightness
+while HDR content is visible. MilkDrop uses SDR if HDR setup fails.
 
 With HDR active and floating-point rendering available, MilkDrop preserves
 above-white values from the final preset shader in a 16-bit floating-point

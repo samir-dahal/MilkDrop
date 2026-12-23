@@ -185,7 +185,26 @@ build uses the local Android debug key. Track titles, artist names, and artwork
 are temporarily removed, and the manifest omits Notification Access in all builds.
 The playback buttons, Live Wallpaper, Daydream, and touch gestures remain available.
 
-### Optimized universal test APK
+### Test the HDR, texture, and wireless display changes
+
+The signed test artifact, `MilkDrop-v3-WIP-Universal-HDR-Wireless.apk`, is
+**81.36 MiB** (85,314,988 bytes) after lossless ZIP recompression. All 775 payload
+entries matched the Gradle output byte for byte. Signature and alignment checks
+passed with the same test key, Android 5.0 minimum, and LibVLC on all four ABIs.
+
+- On an HDR10 device, keep a preset playing and switch **HDR output** on and off.
+  Check that the preset continues playing and that the Settings controls stay in SDR.
+  The panel's overall brightness can still respond to HDR content.
+- Set **Video texture decoder** to **LibVLC** and play a preset that uses a
+  widescreen clip. Check in both orientations that the preset receives the whole
+  frame. Repeat using ExoPlayer with the same preset and clip to compare the framing.
+- Pair a compatible display from **Settings → Wireless display / Miracast…** and
+  return to MilkDrop. If Android exposes a presentation display, the receiver
+  shows the visualizer while the phone keeps its controls. Check that **Stop cast**
+  returns to local playback. Test a Google Cast or MilkDrop Live receiver separately
+  if one is available.
+
+### Previous optimized universal test APK
 
 `MilkDrop-v3-WIP-Universal-Optimized.apk` is **81.32 MiB**, a 3.4% reduction from
 the measured Gradle output. This test artifact was produced after the Gradle

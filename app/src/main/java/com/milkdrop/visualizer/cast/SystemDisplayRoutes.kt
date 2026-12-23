@@ -1,14 +1,37 @@
 package com.milkdrop.visualizer.cast
 
-import androidx.core.content.ContextCompat
 import android.content.Context
 import android.media.MediaRouter
 import android.view.Display
+import androidx.core.content.ContextCompat
 
 /** Public platform routing API, including routes omitted by a vendor's AndroidX provider. */
 internal class SystemDisplayRoutes(private val context: Context) {
     private val router = requireNotNull(ContextCompat.getSystemService(context, MediaRouter::class.java))
     private fun routes() = (0 until router.routeCount).map(router::getRouteAt)
+    fun videoRoutes(): List<MediaRouter.RouteInfo> = routes().filter {
+        it !== router.defaultRoute && it.isEnabled && it.supportedTypes and MediaRouter.ROUTE_TYPE_LIVE_VIDEO != 0
+    }
+
+    fun observe(callback: MediaRouter.Callback, active: Boolean) {
+        stopObserving(callback)
+        router.addCallback(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, callback, if (active)
+            MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN else 0)
+    }
+
+    fun stopObserving(callback: MediaRouter.Callback) = router.removeCallback(callback)
+
+    fun select(route: MediaRouter.RouteInfo): Boolean = runCatching {
+        router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, route)
+        router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO) === route
+    }.getOrDefault(false)
+
+    fun unselect(route: MediaRouter.RouteInfo) {
+        if (router.getSelectedRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO) === route) {
+            runCatching { router.selectRoute(MediaRouter.ROUTE_TYPE_LIVE_VIDEO, router.defaultRoute) }
+        }
+    }
+
     fun names(display: Display): List<String> {
         val matching = routes().filter { it !== router.defaultRoute &&
             it.presentationDisplay?.displayId == display.displayId }

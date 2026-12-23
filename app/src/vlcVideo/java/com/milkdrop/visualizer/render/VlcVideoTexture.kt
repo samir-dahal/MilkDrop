@@ -25,6 +25,9 @@ internal class VlcVideoTexture(context: Context) {
             media.addOption(":input-repeat=65535")
             media.addOption(":no-audio")
             decoder.media = media
+            // The square texture is a UV space. The preset does the final projection.
+            // Override VLC's display aspect so it doesn't letterbox the video in that space.
+            decoder.setAspectRatio("1:1")
         } finally {
             media.release()
         }

@@ -7,7 +7,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.egl.EGLSurface
 
-/** Negotiates an Android HDR10 window. Presets continue to render in their usual color space. */
+/** Negotiates HDR10 for the renderer surface only. Presets continue to render in their usual color space. */
 internal class HdrWindow(
     @Volatile var requested: Boolean,
     private val onState: (Boolean, Boolean) -> Unit,

@@ -50,6 +50,11 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ### Playback, wallpaper, and compatibility
 
+- Apply HDR to the renderer surface and keep the activity controls in SDR.
+- Fill the preset video texture with the decoded LibVLC frame so presets control its projection.
+- List Android wireless display routes first in Cast and add the system wireless display
+  picker to Settings. Google Cast and MilkDrop Live remain available for compatible receivers.
+
 - Show **Cast** only when a supported receiver is discovered or a cast is in
   progress. Change the label to **Connecting…** and then **Stop cast**. Restore
   **Cast** after disconnecting if a receiver is still available.
@@ -82,9 +87,9 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 - Package ARM64, 32-bit ARM, x86, and x86-64 in one standard v3 sideload APK with
   LibVLC, ExoPlayer, and Android MediaPlayer. Keep Android 5.0 as the minimum.
   Single-architecture and compact builds are available through optional build flags.
-- Reduce the signed universal WIP APK from 84.20 MiB to 81.32 MiB with lossless
-  ZIP recompression. Verify that the app payload is byte-for-byte identical,
-  including the LibVLC libraries for all four architectures.
+- Use lossless ZIP recompression for the signed universal WIP APK. The current
+  HDR and wireless display test build is 81.36 MiB, down from 84.20 MiB. Its payload
+  matches the Gradle APK byte for byte, including LibVLC on all four architectures.
 - Add Live Wallpaper and an interactive Daydream screensaver, including a shared
   single-preset picker and shared audio, graphics, and frame-rate limits. Hide the
   FPS counter on both ambient surfaces and its toggle and readout in their Settings.

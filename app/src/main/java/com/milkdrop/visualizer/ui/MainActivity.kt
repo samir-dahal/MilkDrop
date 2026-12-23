@@ -62,6 +62,7 @@ import com.milkdrop.visualizer.audio.PlaybackAudioAccess
 import com.milkdrop.visualizer.ambient.AmbientAudio
 import com.milkdrop.visualizer.ambient.MilkDropWallpaperService
 import com.milkdrop.visualizer.cast.CastingController
+import com.milkdrop.visualizer.cast.WirelessDisplaySettings
 import com.milkdrop.visualizer.cast.DirectCastReceiver
 import com.milkdrop.visualizer.databinding.ActivityMainBinding
 import com.milkdrop.visualizer.presets.PresetListCache
@@ -338,7 +339,6 @@ open class MainActivity : AppCompatActivity() {
 
         val hdrSupported = !launchedFromAmbientPicker && windowManager.defaultDisplay.supportsMilkDropHdr()
         val requestHdr = hdrSupported && settings.hdrEnabled
-        setWindowHdrMode(requestHdr)
         surfaceView = MilkDropSurfaceView(this, PresetPaths.texturesDir, PresetPaths.transitionsDir,
             supportsHdr = hdrSupported, requestHdr = requestHdr) { active ->
             if (!active && settings.hdrEnabled) fallBackFromHdr()
@@ -1536,6 +1536,12 @@ open class MainActivity : AppCompatActivity() {
 
     private fun setupSettingsSheet() {
         binding.btnControlsHelp.setOnClickListener { showWelcome(firstRun = false) }
+        binding.btnWirelessDisplay.isVisible = castingController != null && WirelessDisplaySettings.available(this)
+        binding.btnWirelessDisplay.setOnClickListener {
+            if (castingController?.openWirelessDisplaySettings() != true) {
+                Toast.makeText(this, R.string.cast_wireless_unavailable, Toast.LENGTH_LONG).show()
+            }
+        }
         binding.btnAppearance.setOnClickListener {
             showAppearancePicker(this, appearance, uiFont) {
                 appearancePreferences.save(it)
@@ -1553,7 +1559,6 @@ open class MainActivity : AppCompatActivity() {
             if (enabled) {
                 surfaceView.milkDropRenderer.onHdrOutputFailed = { runOnUiThread { fallBackFromHdr() } }
             }
-            setWindowHdrMode(enabled)
             surfaceView.setHdrOutput(enabled)
             updateHdrSettings()
         }
@@ -1714,16 +1719,9 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun setWindowHdrMode(enabled: Boolean) {
-        if (Build.VERSION.SDK_INT >= 26) {
-            window.colorMode = if (enabled) ActivityInfo.COLOR_MODE_HDR else ActivityInfo.COLOR_MODE_DEFAULT
-        }
-    }
-
     private fun fallBackFromHdr() {
         if (isFinishing || isDestroyed || !settings.hdrEnabled) return
         settings.hdrEnabled = false
-        setWindowHdrMode(false)
         surfaceView.setHdrOutput(false)
         binding.switchHdr.isChecked = false
         updateHdrSettings()

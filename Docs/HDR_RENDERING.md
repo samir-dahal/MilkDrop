@@ -17,7 +17,9 @@ Open **HDR Calibration** below the toggle.
 
 Use the five test patches to set diffuse white and peak brightness. Choose
 **Hide test pattern** to watch the active preset while adjusting compression.
-Switching between HDR and SDR keeps the preset and renderer state.
+Switching between HDR and SDR keeps the preset and renderer state. Only the renderer's
+EGL surface uses BT.2020 PQ. The activity window and its controls use SDR.
+Android can still adjust physical panel brightness while the HDR surface is visible.
 
 ## Where floating point applies
 

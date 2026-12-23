@@ -4,6 +4,7 @@ import androidx.core.content.ContextCompat
 import android.app.Presentation
 import android.content.Context
 import android.hardware.display.DisplayManager
+import android.media.MediaRouter as PlatformMediaRouter
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Bundle
@@ -87,6 +88,8 @@ class CastingController(
     private var casting = false
     private var output: VisualOutput? = null
     private var presentation: ReceiverPresentation? = null
+    private var selectedSystemRoute: PlatformMediaRouter.RouteInfo? = null
+    private var selectedMediaRoute: MediaRouter.RouteInfo? = null
     private var encoder: VisualStreamEncoder? = null
     private var server: LiveStreamServer? = null
     private var liveServer: LiveCastServer? = null
@@ -116,6 +119,7 @@ class CastingController(
     private sealed class Choice(val name: String) {
         class Direct(val device: DirectCastDevice, name: String) : Choice(name)
         class Route(val route: MediaRouter.RouteInfo) : Choice(route.name)
+        class SystemRoute(val route: PlatformMediaRouter.RouteInfo, name: String) : Choice(name)
         class Connected(val display: Display, name: String) : Choice(name)
         class WirelessSettings(name: String) : Choice(name)
     }
@@ -141,29 +145,42 @@ class CastingController(
         }
     }
 
+    private val platformRoutes = object : PlatformMediaRouter.SimpleCallback() {
+        override fun onRouteAdded(r: PlatformMediaRouter, route: PlatformMediaRouter.RouteInfo) = refresh()
+        override fun onRouteRemoved(r: PlatformMediaRouter, route: PlatformMediaRouter.RouteInfo) {
+            if (selectedSystemRoute === route) stop(selectLocal = false, suppressDisplay = false) else refresh()
+        }
+        override fun onRouteChanged(r: PlatformMediaRouter, route: PlatformMediaRouter.RouteInfo) {
+            if (selectedSystemRoute === route && !route.isEnabled) stop() else refresh()
+        }
+        override fun onRouteUnselected(r: PlatformMediaRouter, type: Int, route: PlatformMediaRouter.RouteInfo) {
+            if (selectedSystemRoute === route) stop(selectLocal = false)
+        }
+        override fun onRoutePresentationDisplayChanged(r: PlatformMediaRouter, route: PlatformMediaRouter.RouteInfo) {
+            refresh()
+            adoptConnectedDisplay()
+        }
+    }
+
     private val routes = object : MediaRouter.Callback() {
         override fun onRouteAdded(r: MediaRouter, route: MediaRouter.RouteInfo) = refresh()
         override fun onRouteRemoved(r: MediaRouter, route: MediaRouter.RouteInfo) {
-            if (directSender == null && device != null && route.isSelected) stop() else refresh()
+            if (selectedMediaRoute === route) stop() else refresh()
         }
         override fun onRouteChanged(r: MediaRouter, route: MediaRouter.RouteInfo) {
-            if (directSender == null && device != null && route.isSelected && !route.isEnabled) stop() else refresh()
+            if (selectedMediaRoute === route && !route.isEnabled) stop() else refresh()
         }
         override fun onRouteSelected(r: MediaRouter, route: MediaRouter.RouteInfo) {
-            if (!started || pendingDisconnect != null || directSender != null || route.isDefault || route.isBluetooth) return
-            if (device == null) begin(route.name)
-            if (CastDevice.getFromBundle(route.extras) == null) showPresentation(route)
+            if (selectedMediaRoute === route && CastDevice.getFromBundle(route.extras) == null) {
+                showPresentation(route)
+            }
         }
         override fun onRouteUnselected(r: MediaRouter, route: MediaRouter.RouteInfo) {
-            if (!route.isDefault && device != null && directSender == null) stop(selectLocal = false)
+            if (selectedMediaRoute === route) stop(selectLocal = false)
         }
         override fun onRoutePresentationDisplayChanged(r: MediaRouter, route: MediaRouter.RouteInfo) {
-            if (directSender == null && route.isSelected && device != null && CastDevice.getFromBundle(route.extras) == null) {
-                val current = presentation?.display
-                if (route.presentationDisplay != null) showPresentation(route)
-                else if (current != null && displays.getDisplay(current.displayId)?.isValid != true) {
-                    stop(selectLocal = false, suppressDisplay = false)
-                }
+            if (selectedMediaRoute === route && route.isSelected && CastDevice.getFromBundle(route.extras) == null) {
+                showPresentation(route)
             }
             refresh()
         }
@@ -189,10 +206,10 @@ class CastingController(
         override fun onSessionResumed(s: CastSession, suspended: Boolean) = startGoogleStream(s)
         override fun onSessionEnded(s: CastSession, error: Int) { if (session === s) stop(selectLocal = false) }
         override fun onSessionStartFailed(s: CastSession, error: Int) {
-            if (directSender == null) fail(generation, IllegalStateException("Cast connection failed: $error"))
+            if (ownsGoogleSession(s)) fail(generation, IllegalStateException("Cast connection failed: $error"))
         }
         override fun onSessionResumeFailed(s: CastSession, error: Int) {
-            if (directSender == null) fail(generation, IllegalStateException("Cast resume failed: $error"))
+            if (ownsGoogleSession(s)) fail(generation, IllegalStateException("Cast resume failed: $error"))
         }
         override fun onSessionSuspended(s: CastSession, reason: Int) { if (session === s) stop() }
         override fun onSessionStarting(s: CastSession) = Unit
@@ -235,6 +252,7 @@ class CastingController(
         directDiscovery.stop()
         chooser?.dismiss(); chooser = null
         router.removeCallback(routes)
+        systemRoutes.stopObserving(platformRoutes)
         castContext?.sessionManager?.removeSessionManagerListener(sessions, CastSession::class.java)
     }
 
@@ -298,8 +316,22 @@ class CastingController(
         when (choice) {
             is Choice.Direct -> startDirectStream(choice.device)
             is Choice.Route -> if (choice.route.isEnabled) {
+                selectedMediaRoute = choice.route
                 begin(choice.name)
                 router.selectRoute(choice.route)
+                if (CastDevice.getFromBundle(choice.route.extras) == null && choice.route.isSelected) {
+                    showPresentation(choice.route)
+                }
+            }
+            is Choice.SystemRoute -> {
+                selectedSystemRoute = choice.route
+                begin(choice.name)
+                if (systemRoutes.select(choice.route)) {
+                    adoptConnectedDisplay()
+                } else {
+                    stop(selectLocal = false, suppressDisplay = false)
+                    if (!openWirelessDisplaySettings()) onError()
+                }
             }
             is Choice.Connected -> if (choice.display.isValid) {
                 suppressedDisplays.remove(choice.display.displayId)
@@ -313,7 +345,7 @@ class CastingController(
     }
 
     fun openWirelessDisplaySettings(): Boolean {
-        if (presentation != null || pendingDisconnect != null) { requestStop(); return true }
+        if (device != null || pendingDisconnect != null) { requestStop(); return true }
         val opened = WirelessDisplaySettings.open(context)
         if (opened) suppressedDisplays.clear()
         return opened
@@ -321,6 +353,7 @@ class CastingController(
 
     private fun discover(active: Boolean) {
         router.removeCallback(routes)
+        if (started) systemRoutes.observe(platformRoutes, active)
         if (started) router.addCallback(selector, routes, if (active)
             MediaRouter.CALLBACK_FLAG_PERFORM_ACTIVE_SCAN else MediaRouter.CALLBACK_FLAG_REQUEST_DISCOVERY)
     }
@@ -341,12 +374,22 @@ class CastingController(
     private fun refresh() {
         if (closed) return
         presentation?.display?.let { device = displayName(it) }
-        val routes = router.routes.filter(::compatible)
-        val routedDisplays = routes.mapNotNull { it.presentationDisplay?.displayId }.toSet()
-        val receivers = directDevices.map { Choice.Direct(it, context.getString(R.string.cast_live_device, it.name)) } +
-            routes.map { Choice.Route(it) } + connectedDisplays().filter { it.displayId !in routedDisplays }.map { Choice.Connected(it, displayName(it)) }
-        choices = receivers + if (WirelessDisplaySettings.available(context))
+        val displays = connectedDisplays()
+        val displayIds = displays.map { it.displayId }.toSet()
+        val nativeRoutes = systemRoutes.videoRoutes().filter { it.presentationDisplay?.displayId !in displayIds }
+            .map { Choice.SystemRoute(it, it.getName(context)?.toString() ?: context.getString(R.string.cast_wireless_device)) }
+        val mediaRoutes = router.routes.filter(::compatible).map { Choice.Route(it) }
+        val (googleRoutes, otherVideoRoutes) = mediaRoutes.partition { CastDevice.getFromBundle(it.route.extras) != null }
+        val presentationRoutes = otherVideoRoutes.filter { route ->
+            route.route.presentationDisplay?.displayId !in displayIds &&
+                nativeRoutes.none { it.name.equals(route.name, ignoreCase = true) }
+        }
+        val wirelessRoutes = displays.map { Choice.Connected(it, displayName(it)) } + nativeRoutes + presentationRoutes
+        val liveReceivers = directDevices.map { Choice.Direct(it, context.getString(R.string.cast_live_device, it.name)) }
+        val receivers = wirelessRoutes + liveReceivers + googleRoutes
+        val systemSettings = if (WirelessDisplaySettings.available(context))
             listOf(Choice.WirelessSettings(context.getString(R.string.cast_wireless_settings))) else emptyList()
+        choices = wirelessRoutes + systemSettings + liveReceivers + googleRoutes
         updateChooser()
         // A settings shortcut isn't a discovered receiver: keep the floating button honest.
         val ending = pendingDisconnect
@@ -404,7 +447,16 @@ class CastingController(
         .filter { it.isValid && it.displayId != Display.DEFAULT_DISPLAY }
 
     private fun adoptConnectedDisplay() {
-        if (!started || closed || device != null || pendingDisconnect != null) return
+        if (!started || closed || pendingDisconnect != null) return
+        val route = selectedSystemRoute
+        if (route != null) {
+            route.presentationDisplay?.takeIf { it.isValid && it.displayId != Display.DEFAULT_DISPLAY }?.let {
+                suppressedDisplays.remove(it.displayId)
+                showPresentation(it)
+            }
+            return
+        }
+        if (device != null) return
         val connected = connectedDisplays()
         suppressedDisplays.retainAll(connected.map { it.displayId }.toSet())
         val display = connected.firstOrNull { it.displayId !in suppressedDisplays } ?: return
@@ -418,7 +470,6 @@ class CastingController(
         if (display == null) { stop(); return }
         pendingDisconnect = PendingDisconnect(display.displayId, device ?: displayName(display))
         stop()
-        systemRoutes.disconnect(display)
         main.postDelayed(checkDisconnect, 1500)
     }
 
@@ -469,9 +520,14 @@ class CastingController(
         } catch (e: WindowManager.InvalidDisplayException) { fail(id, e) }
     }
 
+    private fun ownsGoogleSession(s: CastSession): Boolean {
+        if (session === s) return true
+        val target = selectedMediaRoute?.let { CastDevice.getFromBundle(it.extras) } ?: return false
+        return s.castDevice?.deviceId == target.deviceId
+    }
+
     private fun startGoogleStream(s: CastSession) {
-        if (!started || closed || directSender != null || streamStarting || session === s) return
-        if (device == null) { castContext?.sessionManager?.endCurrentSession(true); return }
+        if (!started || closed || streamStarting || session != null || !ownsGoogleSession(s)) return
         s.castDevice?.friendlyName?.takeIf { it.isNotBlank() }?.let { device = it }
         session = s; streamStarting = true
         val id = generation
@@ -670,14 +726,24 @@ class CastingController(
             }
         }
         session = null
+        val oldSystemRoute = selectedSystemRoute
+        val oldMediaRoute = selectedMediaRoute
+        selectedSystemRoute = null
+        selectedMediaRoute = null
         val oldPresentation = presentation; presentation = null
         if (suppressDisplay && oldPresentation != null) suppressedDisplays.add(oldPresentation.display.displayId)
         device = null; connecting = false; casting = false
         cleanup(oldOutput, oldEncoder, oldServer, oldLive)
         oldPresentation?.dismiss()
         if (hadSession) castContext?.sessionManager?.endCurrentSession(true)
-        if (selectLocal) runCatching { router.unselect(MediaRouter.UNSELECT_REASON_STOPPED) }
-            .onFailure { Log.i(TAG, "System route needs manual disconnection", it) }
+        if (selectLocal) {
+            if (oldMediaRoute?.isSelected == true) {
+                runCatching { router.unselect(MediaRouter.UNSELECT_REASON_STOPPED) }
+                    .onFailure { Log.i(TAG, "System route needs manual disconnection", it) }
+            }
+            if (oldPresentation != null) systemRoutes.disconnect(oldPresentation.display)
+            else if (oldSystemRoute != null) systemRoutes.unselect(oldSystemRoute)
+        }
         refresh()
     }
 
