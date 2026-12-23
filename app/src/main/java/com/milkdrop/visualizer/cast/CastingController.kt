@@ -703,24 +703,39 @@ class CastingController(
         }
     }
 
-    private fun startDirectStream(target: DirectCastDevice) {
+    private fun startDirectStream(target: DirectCastDevice, compatibilityMode: Boolean = false) {
         begin(target.name)
         val id = generation
-        val frameRate = encodingFrameRate()
+        val frameRate = if (compatibilityMode) minOf(30, encodingFrameRate()) else encodingFrameRate()
+        fun streamFailed(error: Exception) {
+            if (id != generation || closed || device == null) return
+            if (casting || compatibilityMode) {
+                fail(id, error)
+                return
+            }
+            Log.i(TAG, "Retrying MilkDrop Live with a smaller, slower AVC stream", error)
+            stop()
+            val retryGeneration = generation
+            main.postDelayed({
+                if (retryGeneration == generation && started && !closed && device == null) {
+                    startDirectStream(target, compatibilityMode = true)
+                }
+            }, 500)
+        }
         val sender = DirectVideoSender(onPresented = {
             main.post { if (id == generation && started && device != null) {
                 connecting = false; casting = true; main.removeCallbacks(timeout); refresh()
             } }
         }, onStopped = { main.post { if (id == generation) stop() } },
-            onError = { error -> main.post { fail(id, error) } })
+            onError = { error -> main.post { streamFailed(error) } })
         directSender = sender // Stop can interrupt a pending socket connection immediately.
         worker.execute {
             var video: VisualStreamEncoder? = null
             try {
                 sender.connect(target, "${Build.MANUFACTURER} ${Build.MODEL}".trim())
                 video = VisualStreamEncoder(onReady = {},
-                    onError = { error -> main.post { fail(id, error) } }, direct = sender,
-                    requestedFramesPerSecond = frameRate, fullHdSupported = true)
+                    onError = { error -> main.post { streamFailed(error) } }, direct = sender,
+                    requestedFramesPerSecond = frameRate, fullHdSupported = !compatibilityMode)
                 val pending = video
                 main.post {
                     if (id != generation || !started || closed) {
@@ -728,13 +743,13 @@ class CastingController(
                     } else {
                         encoder = pending
                         installOutput(VisualOutput(pending.surface, pending.width, pending.height, true,
-                            { error -> main.post { fail(id, error) } }).apply { maxFramesPerSecond = pending.framesPerSecond },
+                            { error -> main.post { streamFailed(error) } }).apply { maxFramesPerSecond = pending.framesPerSecond },
                             pending.width to pending.height)
                     }
                 }
             } catch (e: Exception) {
                 sender.close(); video?.close()
-                main.post { fail(id, e) }
+                main.post { streamFailed(e) }
             }
         }
     }

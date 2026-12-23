@@ -4,6 +4,16 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep Android TV controls, Settings, and Preset list inside overscan-safe margins.
+  Open Settings with its toolbar visible and its Close button focused.
+- Prevent MilkDrop Live receiver video from being hidden by the local renderer.
+  Improve AVC startup and recovery, and retry once at up to 720p and 30 FPS if
+  the first stream fails before displaying video.
+- Fix the horizon in **martin - ice elamec disco mix** by using the final
+  operand of parenthesized HLSL comma expressions in the composite shader.
+
 ## [3.0.0] - 2026-12-23
 
 ### Wavluent interface

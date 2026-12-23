@@ -25,6 +25,12 @@ from **Cast** on the phone. The receiver needs AVC (H.264) decoding. Use **Back*
 on the TV remote or **Stop cast** on the phone to end the session. Cast output uses
 SDR, regardless of the phone's local HDR setting.
 
+When receiving in the main TV app, the incoming video is drawn above the local
+OpenGL visualizer so the two surfaces do not compete for display. The AVC decoder
+keeps its queued input during startup and resubmits its parameter sets after a
+flush. If the direct stream fails before the first frame, the phone retries once
+at up to 720p and 30 FPS. This recovery applies to the direct Android receiver.
+
 ## What changes
 
 Instead of a three-second HLS playlist and Google's default video player, the phone

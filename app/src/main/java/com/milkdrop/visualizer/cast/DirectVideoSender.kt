@@ -108,7 +108,9 @@ internal class DirectVideoSender(
                 DirectCastProtocol.STOPPED -> { close(); onStopped(); return }
                 else -> throw java.io.IOException("Invalid TV feedback")
             }
-        } catch (e: java.io.EOFException) { if (!closed.get()) { close(); onStopped() } }
+        } catch (e: java.io.EOFException) {
+            if (presented && !closed.get()) { close(); onStopped() } else error(e)
+        }
         catch (e: java.net.SocketException) {
             if (presented && !closed.get()) { close(); onStopped() } else error(e)
         }

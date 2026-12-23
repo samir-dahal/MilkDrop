@@ -1,3 +1,15 @@
+# The legacy HLSL parser walks a parenthesized comma list but leaves the
+# result pointing at its first expression. D3D uses the last expression.
+patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
+    [=[            while(lastExpression->nextExpression != NULL) {
+                lastExpression = lastExpression->nextExpression;
+            }]=]
+    [=[            while(lastExpression->nextExpression != NULL) {
+                lastExpression = lastExpression->nextExpression;
+            }
+            expression = lastExpression;]=]
+)
+
 # Declaration cleanup must never match words inside comments. In particular,
 # Keep comment text out of both sampler and texsize cleanup.
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp

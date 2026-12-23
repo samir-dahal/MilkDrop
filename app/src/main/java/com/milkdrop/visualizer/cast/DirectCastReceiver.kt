@@ -3,13 +3,13 @@ package com.milkdrop.visualizer.cast
 import androidx.core.content.ContextCompat
 import android.content.Context
 import android.media.MediaCodec
-import android.media.MediaCodecInfo
 import android.media.MediaFormat
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Surface
 import java.io.Closeable
@@ -119,6 +119,8 @@ class DirectCastReceiver(
         var decoder: MediaCodec? = null
         var presented = false
         var needsKey = true
+        var headersAfterFlush: ByteArray? = null
+        var configuredHeaders: ByteArray? = null
         var failed = false
         val info = MediaCodec.BufferInfo()
         fun feedback(type: Int, pts: Long = 0) {
@@ -151,7 +153,11 @@ class DirectCastReceiver(
         try {
             check(peer.surfaceReady.await(8, TimeUnit.SECONDS) && !peer.closed.get() && !peer.stopping.get()) { "No TV video surface" }
             peer.output.writeByte(1); peer.output.flush()
+            val firstFrameDeadline = SystemClock.elapsedRealtime() + 8_000
             while (!peer.closed.get() && !peer.stopping.get() && id == generation) {
+                check(presented || SystemClock.elapsedRealtime() < firstFrameDeadline) {
+                    "TV decoder did not produce its first frame"
+                }
                 // Poll output even when the sender is waiting for decoder acknowledgements.
                 peer.socket.soTimeout = 10
                 val first = try { peer.input.read() } catch (_: java.net.SocketTimeoutException) {
@@ -174,14 +180,13 @@ class DirectCastReceiver(
                         val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
                             setByteBuffer("csd-0", ByteBuffer.wrap(headers.sequence()))
                             setByteBuffer("csd-1", ByteBuffer.wrap(headers.picture()))
-                            if (Build.VERSION.SDK_INT >= 23) setInteger(MediaFormat.KEY_PRIORITY, 0)
-                            if (Build.VERSION.SDK_INT >= 30 && codec.codecInfo
-                                    .getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC)
-                                    .isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)) {
-                                setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
-                            }
                         }
-                        codec.configure(format, peer.surface, null, 0); codec.start(); needsKey = true
+                        codec.configure(format, peer.surface, null, 0)
+                        codec.start()
+                        needsKey = true
+                        configuredHeaders = headers.bytes
+                        headersAfterFlush = null
+                        Log.i("MilkDropCast", "Live receiver decoder: ${codec.name} for ${width}x$height")
                     }
                     DirectCastProtocol.FRAME -> {
                         require(data.remaining() >= 10)
@@ -190,12 +195,39 @@ class DirectCastReceiver(
                         val codec = checkNotNull(decoder) { "Video arrived before configuration" }
                         drain()
                         if (needsKey && !key) { feedback(DirectCastProtocol.ACCEPTED, pts); continue }
-                        val index = codec.dequeueInputBuffer(5_000)
+                        // Allow the codec to start without flushing queued input and parameter sets
+                        // merely because an input slot took longer than one poll to open.
+                        var index = codec.dequeueInputBuffer(20_000)
                         if (index < 0) {
-                            codec.flush() // Discard queued work rather than fall behind the phone.
-                            needsKey = true
-                            feedback(DirectCastProtocol.ACCEPTED, pts); feedback(DirectCastProtocol.REQUEST_KEY)
+                            drain()
+                            index = codec.dequeueInputBuffer(20_000)
+                        }
+                        if (index < 0) {
+                            if (presented) {
+                                codec.flush()
+                                headersAfterFlush = configuredHeaders
+                                needsKey = true
+                                feedback(DirectCastProtocol.ACCEPTED, pts)
+                                feedback(DirectCastProtocol.REQUEST_KEY)
+                            } else {
+                                feedback(DirectCastProtocol.ACCEPTED, pts)
+                                if (key) feedback(DirectCastProtocol.REQUEST_KEY)
+                            }
                             continue
+                        }
+                        val recoveryHeaders = headersAfterFlush
+                        if (recoveryHeaders != null) {
+                            val config = checkNotNull(codec.getInputBuffer(index))
+                            config.clear()
+                            config.put(recoveryHeaders)
+                            codec.queueInputBuffer(index, 0, recoveryHeaders.size, 0, MediaCodec.BUFFER_FLAG_CODEC_CONFIG)
+                            headersAfterFlush = null
+                            index = codec.dequeueInputBuffer(40_000)
+                            if (index < 0) {
+                                feedback(DirectCastProtocol.ACCEPTED, pts)
+                                feedback(DirectCastProtocol.REQUEST_KEY)
+                                continue
+                            }
                         }
                         val buffer = checkNotNull(codec.getInputBuffer(index))
                         buffer.clear()

@@ -22,7 +22,9 @@ import android.util.Log
 import android.view.KeyEvent
 import android.view.InputDevice
 import android.view.MotionEvent
-import android.view.SurfaceHolder
+import android.graphics.SurfaceTexture
+import android.view.Surface
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.view.inputmethod.EditorInfo
@@ -1007,14 +1009,24 @@ open class MainActivity : AppCompatActivity() {
     }
 
     private fun setupTvReceiver() {
-        binding.receiverVideo.setZOrderMediaOverlay(true)
-        binding.receiverVideo.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) { tvReceiver?.offerSurface(holder.surface) }
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                tvReceiver?.offerSurface(holder.surface)
+        // Keep decoder output in the view hierarchy above the local EGL SurfaceView.
+        // Some TV compositors lose the receiver layer when both SurfaceViews use holes.
+        var videoSurface: Surface? = null
+        binding.receiverVideo.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
+                videoSurface = Surface(texture).also { tvReceiver?.offerSurface(it) }
             }
-            override fun surfaceDestroyed(holder: SurfaceHolder) { tvReceiver?.stopStream() }
-        })
+
+            override fun onSurfaceTextureSizeChanged(texture: SurfaceTexture, width: Int, height: Int) = Unit
+            override fun onSurfaceTextureUpdated(texture: SurfaceTexture) = Unit
+
+            override fun onSurfaceTextureDestroyed(texture: SurfaceTexture): Boolean {
+                tvReceiver?.stopStream()
+                videoSurface?.release()
+                videoSurface = null
+                return true
+            }
+        }
         tvReceiver = DirectCastReceiver(this, onIncoming = { sender ->
             receivingLive = true
             if (binding.playlistPanel.isVisible) closePlaylistPanel()
@@ -1032,7 +1044,7 @@ open class MainActivity : AppCompatActivity() {
             binding.receiverWaiting.isVisible = true
             binding.receiverPanel.isVisible = true
             binding.castStatus.isVisible = false
-            tvReceiver?.offerSurface(binding.receiverVideo.holder.surface)
+            videoSurface?.let { tvReceiver?.offerSurface(it) }
             updateTopLabel()
         }, onPresented = { binding.receiverWaiting.isVisible = false }, onStopped = {
             if (receivingLive) {
@@ -1060,6 +1072,7 @@ open class MainActivity : AppCompatActivity() {
         val sheetPadding = Padding.of(binding.settingsSheet)
         val panelPadding = Padding.of(binding.playlistPanel)
         val headerMargin = dp(10)
+        val television = isTelevision()
         binding.presetHeader.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
             if (headerShown && bottom - top != oldBottom - oldTop) {
                 topUtilitiesMotion.moveBelow(bottom - top)
@@ -1072,23 +1085,39 @@ open class MainActivity : AppCompatActivity() {
             }
         }
         ViewCompat.setOnApplyWindowInsetsListener(binding.root) { _, insets ->
-            val bars = insets.getInsetsIgnoringVisibility(
+            val systemInsets = insets.getInsetsIgnoringVisibility(
                 WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
             )
+            val rootWidth = binding.root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+            val rootHeight = binding.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+            val tvHorizontal = if (television) rootWidth / 20 else 0
+            val tvVertical = if (television) rootHeight / 20 else 0
+            val bars = androidx.core.graphics.Insets.of(
+                maxOf(systemInsets.left, tvHorizontal), maxOf(systemInsets.top, tvVertical),
+                maxOf(systemInsets.right, tvHorizontal), maxOf(systemInsets.bottom, tvVertical),
+            )
+            if (television) {
+                binding.settingsSheet.updateLayoutParams<FrameLayout.LayoutParams> {
+                    leftMargin = bars.left
+                    topMargin = bars.top
+                    rightMargin = bars.right
+                    bottomMargin = bars.bottom
+                    width = minOf(dp(LANDSCAPE_SHEET_WIDTH_DP), (rootWidth - bars.left - bars.right).coerceAtLeast(1))
+                }
+            }
             binding.controlBar.updatePadding(
                 left = barPadding.left, right = barPadding.right,
                 bottom = barPadding.bottom + bars.bottom,
             )
             val cutout = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout())
-            val rootWidth = binding.root.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
             val sheetWidth = binding.settingsSheet.layoutParams.width.takeIf { it > 0 } ?: rootWidth
             val sideGap = ((rootWidth - sheetWidth) / 2).coerceAtLeast(0)
-            val sidePadding = (maxOf(bars.left, bars.right) - sideGap).coerceAtLeast(0)
+            val sidePadding = if (television) 0 else (maxOf(bars.left, bars.right) - sideGap).coerceAtLeast(0)
             binding.settingsSheet.updatePadding(
                 left = sheetPadding.left + sidePadding,
-                top = sheetPadding.top + cutout.top,
+                top = sheetPadding.top + if (television) 0 else cutout.top,
                 right = sheetPadding.right + sidePadding,
-                bottom = sheetPadding.bottom + bars.bottom,
+                bottom = sheetPadding.bottom + if (television) 0 else bars.bottom,
             )
             binding.playlistPanel.updatePadding(
                 left = panelPadding.left + bars.left, top = panelPadding.top + bars.top,
@@ -1111,14 +1140,13 @@ open class MainActivity : AppCompatActivity() {
                 rightMargin = dp(10) + bars.right
             }
             if (splitControls) {
-                val rootHeight = binding.root.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
                 // Reserve the entire FPS/Cast row and its gap even while those controls animate away.
                 val utilitiesBottom = bars.top + headerMargin + maxOf(binding.presetHeader.height, dp(48)) +
                     dp(6) + binding.topUtilities.layoutParams.height
                 val listButton = binding.btnPlaylist
                 val listLabelFits = listButton.paint.measureText(listButton.text.toString()) <=
                     dp(PresetCorner.BUTTON_WIDTH) - listButton.paddingStart - listButton.paddingEnd
-                val useArc = rootHeight - utilitiesBottom >= dp(PresetCorner.SIZE + 6) &&
+                val useArc = !television && rootHeight - utilitiesBottom >= dp(PresetCorner.SIZE + 6) &&
                     rootWidth - bars.left - bars.right >= dp(PresetCorner.SIZE + 224) && listLabelFits &&
                     bars.bottom <= PresetCorner.bottomClearance(this) && resources.configuration.fontScale < 1.25f
                 arrangePresetCorner(useArc)
@@ -2104,11 +2132,14 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun panelMotionEdge() =
+        if (isTelevision()) OverlayMotion.Edge.FADE else OverlayMotion.Edge.BOTTOM
+
     private fun openSettingsSheet() {
         val opening = !binding.settingsSheet.isVisible
         if (opening) restoreControlsAfterSettings = controlsShown
         setDockVisible(false)
-        overlays.setVisible(binding.settingsSheet, true, OverlayMotion.Edge.BOTTOM)
+        overlays.setVisible(binding.settingsSheet, true, panelMotionEdge())
         binding.engineAppVersion.text = getString(R.string.engine_app_version, BuildConfig.VERSION_NAME)
         binding.engineVersionInfo.text = getString(R.string.engine_version_info,
             BuildConfig.PROJECTM_VERSION, BuildConfig.PROJECTM_EVAL_VERSION)
@@ -2118,7 +2149,8 @@ open class MainActivity : AppCompatActivity() {
         refreshSettingsInfo.run()
         binding.settingsScroll.scrollTo(0, 0)
         closePanelOnBack.isEnabled = true
-        if (remoteNavigation) binding.switchAutoAdvance.requestFocus()
+        if (isTelevision()) binding.btnCloseSettings.requestFocus()
+        else if (remoteNavigation) binding.switchAutoAdvance.requestFocus()
         updateTopLabel()
     }
 
@@ -2127,7 +2159,7 @@ open class MainActivity : AppCompatActivity() {
         closingPanel = true
         val showControls = restoreControlsAfterSettings
         binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
-        overlays.setVisible(binding.settingsSheet, false, OverlayMotion.Edge.BOTTOM) {
+        overlays.setVisible(binding.settingsSheet, false, panelMotionEdge()) {
             closingPanel = false
             if (launchedFromAmbientPicker) {
                 finish()
@@ -2255,7 +2287,7 @@ open class MainActivity : AppCompatActivity() {
         val query = binding.playlistSearch.text.toString()
         val entries = PresetSearch.filter(visibleEntries(), query)
         updateFavouritesOnlyButton()
-        overlays.setVisible(binding.playlistPanel, true, OverlayMotion.Edge.BOTTOM)
+        overlays.setVisible(binding.playlistPanel, true, panelMotionEdge())
         closePanelOnBack.isEnabled = true
         updateTopLabel()
         showSearchResults(entries, query)
@@ -2304,7 +2336,7 @@ open class MainActivity : AppCompatActivity() {
         // swallowing taps meant for) the controls.
         binding.playlistSearch.clearFocus()
         WindowCompat.getInsetsController(window, binding.playlistSearch).hide(WindowInsetsCompat.Type.ime())
-        overlays.setVisible(binding.playlistPanel, false, OverlayMotion.Edge.BOTTOM) {
+        overlays.setVisible(binding.playlistPanel, false, panelMotionEdge()) {
         if (ambientPicker) {
             favouritesOnly = savedLibraryFavourites
             binding.playlistSearch.setText(savedLibraryQuery)

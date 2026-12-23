@@ -207,6 +207,23 @@ passed with the same test key, Android 5.0 minimum, and LibVLC on all four ABIs.
   Check that an Android presentation display shows visuals while the phone keeps its
   controls, and that **Stop cast** returns to local playback.
 
+### TV fixes build checks
+
+Test with the same build installed on the phone and TV.
+
+- On the Philips Ambilight UHD Android TV (2021/22), open **Settings** and
+  **Preset list**. Verify that headings, focus outlines, and edge controls remain
+  visible. Navigate from the Settings toolbar into the first row with the D-pad.
+- Cast from the phone to **TV name (MilkDrop Live)**. Verify that the first frame
+  appears on the TV, playback continues, and **Stop cast** restores local visuals.
+  If the initial stream fails, check whether the lower-resolution retry displays
+  video. The Philips black-screen fix still needs this hardware check.
+- Load **martin - ice elamec disco mix** on Android and BeatDrop at matching
+  aspect ratios and with the same audio. Compare the horizon and the texture
+  below it. A parser regression check confirmed that the repaired shader
+  generates the intended scalar horizon expression. The visual comparison
+  still needs a device check.
+
 ### Previous optimized universal test APK
 
 The earlier optimized test APK measured **81.32 MiB**, a 3.4% reduction from

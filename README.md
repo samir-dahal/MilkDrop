@@ -128,6 +128,10 @@ See [shader inputs and audio controls](Docs/SHADER_INPUTS.md) for names, coordin
 conventions, examples and capture limitations. The BeatDrop notice is included in the APK
 at `assets/licenses/BeatDrop.txt`.
 
+The shader parser now uses the final operand of a parenthesized comma expression.
+This fixes the horizon expression in **martin - ice elamec disco mix**, which
+previously generated invalid GLSL for the composite shader.
+
 ## Setting up presets
 
 Installing the APK alone does not create the shared folders. On startup, after storage
@@ -229,6 +233,9 @@ disappears.
   required for this path. Direct H.264 decoding, decoder feedback and a bounded frame queue
   avoid the video player's multi-second playback buffer. Slow connections drop stale frames
   and recover at a fresh key frame; actual latency still depends on Wi-Fi and the TV decoder.
+  If playback fails before the first frame, MilkDrop retries once at up to 720p
+  and 30 FPS. The Android TV app draws incoming video above the local renderer
+  to avoid the black screen seen on some TV builds.
   The TV pauses its local renderer and audio capture while receiving; press **Back** on the
   TV remote or **Stop cast** on the phone to return to local visuals. Receiving is advertised
   only while the TV app is in the foreground. Android 5.0 and newer remain supported.
@@ -419,6 +426,10 @@ to Auto quality; saved quality and mesh choices are retained across launches.
 MilkDrop appears in the Android TV launcher. While the UI is hidden, the remote provides
 these shortcuts: OK shows controls, Left selects the previous preset, Right selects the next
 preset, Down toggles shuffle, and Up opens the preset list. A held shortcut acts once per press.
+
+On TVs, controls and panel contents stay within a safe margin to avoid clipping
+from overscan. Settings opens with its toolbar visible and **Close** focused.
+The visualizer still fills the screen.
 
 With the UI visible, arrows move between controls and OK activates the focused control.
 Hold OK on the control bar to hide it. Settings, preset rows, favourite
