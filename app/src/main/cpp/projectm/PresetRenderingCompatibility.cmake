@@ -19,6 +19,37 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
     // Remove previous shader declarations]=]
 )
 
+# blarffff bubble's D3D9 composite reads its global sample array from
+# registers whose defaults the reference host does not upload. The literal
+# weights on GLES already sum to 1, so the extra gain caps white at 0.2.
+# Normalize this specific kernel without depending on stale D3D9 registers.
+patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader.cpp
+    [=[    std::string stripped = Utils::StripComments(program);]=]
+    [=[    std::string stripped = Utils::StripComments(program);
+    if (type == ShaderType::CompositeShader && stripped.find("octave") != std::string::npos)
+    {
+        static const std::regex bubbleKernel(
+            R"(\bconst\s+float4\s+samples\s*\[\s*4\s*\]\s*=\s*\{)"
+            R"(\s*-1\.0\s*,\s*0\.0\s*,\s*0\s*,\s*0\.25\s*,)"
+            R"(\s*1\.0\s*,\s*0\.0\s*,\s*0\s*,\s*0\.25\s*,)"
+            R"(\s*0\.0\s*,\s*1\.0\s*,\s*0\s*,\s*0\.25\s*,)"
+            R"(\s*0\.0\s*,\s*-1\.0\s*,\s*0\s*,\s*0\.25\s*\}\s*;)");
+        static const std::regex bubbleGain(
+            R"(\bret\s*\+=\s*samples\s*\[\s*i\s*\]\s*\.\s*w\s*\*\s*tex2D\s*\()"
+            R"(\s*sampler_main\s*,\s*uv\s*\+\s*octave\s*\*\s*0\.5\s*\+\s*float2\s*\()"
+            R"(\s*samples\s*\[\s*i\s*\]\s*\.\s*x\s*\*\s*\(\s*1\s*/\s*texsize\.x\s*\)\s*,)"
+            R"(\s*samples\s*\[\s*i\s*\]\s*\.\s*y\s*\*\s*\(\s*1\s*/\s*texsize\.y\s*\)\s*\)\s*\))"
+            R"((\s*\*\s*0\.2)\s*;)");
+        std::smatch gain;
+        if (std::regex_search(stripped, bubbleKernel) && std::regex_search(stripped, gain, bubbleGain))
+        {
+            // The stripped copy preserves offsets into the original shader.
+            program.erase(gain.position(1), gain.length(1));
+            stripped.erase(gain.position(1), gain.length(1));
+        }
+    }]=]
+)
+
 # D3D9 places pixel centers at integer coordinates; GLES uses half integers.
 # Translate custom waves by half a framebuffer pixel so a wave at x=0 lands
 # on the first column rather than outside its line rasterization coverage.
