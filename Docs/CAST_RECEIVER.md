@@ -7,7 +7,7 @@ phone still renders the presets and sends only the finished visualizer video.
 This is one of three connection paths: the custom Google Cast web receiver described
 here, the default Google Cast player used when no custom app ID is configured, and a
 direct MilkDrop Live receiver running the Android app on a TV. Android's Wireless
-Display / Miracast route is separate. See [casting controls](../README.md#casting-visuals)
+Display / Miracast route is separate. See [casting controls](USER_GUIDE.md#casting-visuals)
 for choosing and stopping each connection type.
 
 ## Sender controls and Android Live Receiver

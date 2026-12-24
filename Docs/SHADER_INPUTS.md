@@ -114,7 +114,7 @@ per-vertex, custom-wave and custom-shape equation contexts.
 Preset equations expose `q1` through `q64`, and warp/composite shaders can read those
 values. These are separate from the local system clock and pointer inputs.
 See [shader functions](SHADER_FUNCTIONS.md) for additional HLSL functions and translation
-behavior, and the [README](../README.md) for mesh, quality and Screen-Dependent Render Mode.
+behavior, and the [user guide](USER_GUIDE.md#settings) for mesh, quality and Screen-Dependent Render Mode.
 
 ## Touch and mouse
 

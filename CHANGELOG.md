@@ -4,21 +4,14 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ## [Unreleased]
 
-### Fixed
+## [3.0.0] - 2026-12-24
 
-- Keep the selected touch mode active while casting, including multi-finger
-  waveform drawing, pinch and twist, and shader pointer input. Preserve
-  multi-finger gestures across the cast status card and keep preset swipe
-  shortcuts available outside drawing mode.
-- Keep Android TV controls, Settings, and Preset list inside overscan-safe margins.
-  Open Settings with its toolbar visible and its Close button focused.
-- Prevent MilkDrop Live receiver video from being hidden by the local renderer.
-  Improve AVC startup and recovery, and retry once at up to 720p and 30 FPS if
-  the first stream fails before displaying video.
-- Fix the horizon in **martin - ice elamec disco mix** by using the final
-  operand of parenthesized HLSL comma expressions in the composite shader.
+### Signing
 
-## [3.0.0] - 2026-12-23
+- Sign published APKs with one permanent key, registered to `com.milkdrop.visualizer` for
+  Android developer verification. Updating from 2.2.0 or earlier requires uninstalling the
+  old app once, because those versions were signed with different keys. The `MilkDropApp`
+  folder is kept, but the app's settings are reset.
 
 ### Wavluent interface
 
@@ -79,7 +72,6 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   progress. Change the label to **Connecting…** and then **Stop cast**. Restore
   **Cast** after disconnecting if a receiver is still available.
 - Use one-finger preset shortcuts during casting when swipe gestures are enabled.
-  Pause multi-touch drawing and shader pointer input during the session.
 - Refresh the graphics support and Live Receiver screens with themed cards and
   remote-accessible actions.
 - Put HDR10 output and live calibration after Screen-Dependent Render Mode. Changing
@@ -107,9 +99,6 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 - Package ARM64, 32-bit ARM, x86, and x86-64 in one standard v3 sideload APK with
   LibVLC, ExoPlayer, and Android MediaPlayer. Keep Android 5.0 as the minimum.
   Single-architecture and compact builds are available through optional build flags.
-- Use lossless ZIP recompression for the signed universal APK. The optimized
-  3.0.0 release is 81.36 MiB, down from 84.20 MiB. Its payload
-  matches the Gradle APK byte for byte, including LibVLC on all four architectures.
 - Add Live Wallpaper and an interactive Daydream screensaver, including a shared
   single-preset picker and shared audio, graphics, and frame-rate limits. Hide the
   FPS counter on both ambient surfaces and its toggle and readout in their Settings.
@@ -135,6 +124,20 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
   Preserve component-wise scalar addition and subtraction on HLSL matrices,
   including the ORB warp rotation adjustment.
 - Update projectM and adapt MilkDrop’s preset parser and shader compatibility patches.
+
+### Fixed
+
+- Keep the selected touch mode active while casting, including multi-finger
+  waveform drawing, pinch and twist, and shader pointer input. Preserve
+  multi-finger gestures across the cast status card and keep preset swipe
+  shortcuts available outside drawing mode.
+- Keep Android TV controls, Settings, and Preset list inside overscan-safe margins.
+  Open Settings with its toolbar visible and its Close button focused.
+- Prevent MilkDrop Live receiver video from being hidden by the local renderer.
+  Improve AVC startup and recovery, and retry once at up to 720p and 30 FPS if
+  the first stream fails before displaying video.
+- Fix the horizon in **martin - ice elamec disco mix** by using the final
+  operand of parenthesized HLSL comma expressions in the composite shader.
 
 ## [2.2.0] - 2026-11-27
 
