@@ -11,7 +11,7 @@
 Needs Android 5.0 or newer. Local visuals require OpenGL ES 3.0; devices without
 it can use Live Receiver with a compatible AVC decoder.
 
-> The APK is signed with a development key, not a Play Store key, and every release is built on a fresh CI runner with its own key. Android refuses to update over a build signed with a different key, so uninstall the old app first. Your `MilkDropApp` folder (presets, textures, favourites) is kept; only the app's settings reset.
+> Updating from 2.2.0 or earlier? Uninstall the old app first. Those versions were signed with different keys, so Android refuses to update them in place. Your `MilkDropApp` folder (presets, textures, favourites) is kept; only the app's settings reset.
 
 ## Set up presets and textures
 

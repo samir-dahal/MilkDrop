@@ -168,13 +168,13 @@ jobs:
       - name: Name release APK
         env:
           VERSION: ${{ needs.prepare.outputs.version }}
-        run: mv app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/MilkDrop-$VERSION.apk"
+        run: mv app/build/outputs/apk/release/app-release.apk "app/build/outputs/apk/release/MilkDrop-$VERSION-debug-signed.apk"
 
-      - name: Upload MilkDrop APK
+      - name: Upload debug-signed APK
         uses: actions/upload-artifact@v7
         with:
-          name: MilkDrop-apk
-          path: app/build/outputs/apk/release/MilkDrop-${{ needs.prepare.outputs.version }}.apk
+          name: MilkDrop-debug-signed-apk
+          path: app/build/outputs/apk/release/MilkDrop-${{ needs.prepare.outputs.version }}-debug-signed.apk
           if-no-files-found: error
 
       - name: Upload R8 mapping
@@ -184,10 +184,56 @@ jobs:
           path: app/build/outputs/mapping/release/mapping.txt
           if-no-files-found: error
 
+  # The only job that can read the release key. It runs no project or projectM code.
+  sign:
+    name: Sign release APK
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      # SHA-256 of the certificate registered for com.milkdrop.visualizer. Public, not a secret.
+      RELEASE_CERT_SHA256: ac288614fdbe521530834d5b7626f733ecd213b245e7f2c9a71da92cb37d7ec3
+    steps:
+      - name: Download debug-signed APK
+        uses: actions/download-artifact@v8
+        with:
+          name: MilkDrop-debug-signed-apk
+
+      - name: Sign with the release key
+        env:
+          MILKDROP_KEYSTORE_BASE64: ${{ secrets.MILKDROP_KEYSTORE_BASE64 }}
+          MILKDROP_KEYSTORE_PASSWORD: ${{ secrets.MILKDROP_KEYSTORE_PASSWORD }}
+        run: |
+          KEYSTORE="$RUNNER_TEMP/milkdrop-release.jks"
+          trap 'rm -f "$KEYSTORE"' EXIT
+          printf '%s' "$MILKDROP_KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE"
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$APKSIGNER" sign --ks "$KEYSTORE" --ks-key-alias milkdrop \
+            --ks-pass env:MILKDROP_KEYSTORE_PASSWORD \
+            --out "MilkDrop-$VERSION.apk" "MilkDrop-$VERSION-debug-signed.apk"
+
+      - name: Check signing certificate
+        run: |
+          APKSIGNER=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          CERTS=$("$APKSIGNER" verify --print-certs "MilkDrop-$VERSION.apk")
+          echo "$CERTS"
+          if ! grep -q "certificate SHA-256 digest: $RELEASE_CERT_SHA256" <<< "$CERTS"; then
+            echo "::error::The APK is not signed with the registered release key."
+            exit 1
+          fi
+
+      - name: Upload MilkDrop APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: MilkDrop-apk
+          path: MilkDrop-${{ needs.prepare.outputs.version }}.apk
+          if-no-files-found: error
+
   # The only job that can write to the repository, and it runs no project code.
   release:
     name: Publish GitHub release
-    needs: [prepare, build]
+    needs: [prepare, build, sign]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
