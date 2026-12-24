@@ -2,8 +2,8 @@
 
 The release APK is non-debuggable and builds native code with `CMAKE_BUILD_TYPE=Release`.
 R8 removes unused code and resources in release builds. Keep rules preserve the JNI
-bridge and the Google Cast options provider. It uses the local Android debug signing key for
-sideloading; a production distribution key is not configured.
+bridge and the Google Cast options provider. Local builds use the Android debug signing key.
+The Release workflow signs published APKs with the [release key](#release-signing-key).
 
 ## Requirements
 
@@ -96,8 +96,24 @@ recorded revision; the commit is also written at the end of the release notes.
 Set the repository Actions variable `MILKDROP_CAST_RECEIVER_APP_ID` to configure a custom
 receiver. The workflow also checks the receiver JavaScript syntax.
 
-Fresh CI runners use their own debug signing key, which may differ from your local key
-or earlier releases. Do not rely on a release APK upgrading an existing installation in place.
+### Release signing key
+
+Published APKs are signed with one permanent key, registered to `com.milkdrop.visualizer` for
+Android developer verification. A separate workflow job signs the APK and stops the release if
+the certificate does not match the registered SHA-256 fingerprint in `release.yml`.
+
+The workflow reads two repository Actions secrets:
+
+| Secret | Value |
+| --- | --- |
+| `MILKDROP_KEYSTORE_BASE64` | The keystore file, encoded as Base64 |
+| `MILKDROP_KEYSTORE_PASSWORD` | The keystore password |
+
+The key alias is `milkdrop`. Keep the keystore out of the repository and back up both the file
+and its password. Without them, new releases cannot update existing installations.
+
+Releases up to 2.2.0 used other keys, so moving from one of them requires uninstalling the app
+once. Local and CI test builds use debug keys and cannot update a published release in place.
 
 ### Publishing a release
 
@@ -135,8 +151,8 @@ Or copy the APK to the phone and open it from a file manager.
 
 ### Switching between debug and release builds
 
-Both variants share the application ID and, under the same local signing configuration,
-the debug key. A matching key allows an in-place update that keeps settings. A different
+Local builds of both variants share the application ID and the debug key. Published releases
+use the release key. A matching key allows an in-place update that keeps settings. A different
 key produces `INSTALL_FAILED_UPDATE_INCOMPATIBLE`. Prefer rebuilding with the original
 key. If unavailable, uninstalling allows installation but removes private app data:
 
@@ -261,7 +277,7 @@ the same directory.
 Check `gradlew --version` for the JVM Gradle actually uses, and verify the SDK path and
 exact NDK/CMake versions if configuration fails. Include the app commit, projectM commit
 and full build error when reporting a failure. For device crashes, include the model,
-Android version and Logcat; see [startup diagnostics](../README.md#troubleshooting-startup).
+Android version and Logcat; see [startup diagnostics](USER_GUIDE.md#troubleshooting-startup).
 
 A successful build alone does not verify rendering parity, audio latency or compatibility
 with a particular casting receiver.

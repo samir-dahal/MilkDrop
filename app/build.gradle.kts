@@ -90,8 +90,8 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Personal sideloaded app: sign release with the local debug key so the optimized APK
-            // installs directly. Switch to a real keystore before distributing it anywhere.
+            // Sign with the local debug key so the optimized APK installs directly. The Release
+            // workflow re-signs published APKs with the release key; see Docs/RELEASE_BUILD.md.
             signingConfig = signingConfigs.getByName("debug")
         }
     }

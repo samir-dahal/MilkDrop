@@ -8,6 +8,8 @@
 .externalNativeBuild/
 .cxx/
 *.apk
+*.jks
+*.keystore
 *.ap_
 *.dex
 *.class
