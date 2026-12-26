@@ -20,7 +20,13 @@ internal class OverlayMotion {
         view.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
-    fun setVisible(view: View, visible: Boolean, edge: Edge, finish: () -> Unit = {}) {
+    fun setVisible(
+        view: View,
+        visible: Boolean,
+        edge: Edge,
+        layerDuringMotion: Boolean = false,
+        finish: () -> Unit = {},
+    ) {
         val previous = targets.put(view, visible) ?: (view.visibility == View.VISIBLE)
         if (previous == visible) return
         view.animate().cancel()
@@ -49,15 +55,21 @@ internal class OverlayMotion {
             view.doOnPreDraw {
                 if (targets[view] != true) return@doOnPreDraw
                 if (fresh) view.translationY = offset()
-                view.animate().alpha(1f).translationY(0f).setDuration(240)
-                    .setInterpolator(DecelerateInterpolator()).start()
+                val anim = view.animate().alpha(1f).translationY(0f).setDuration(240)
+                    .setInterpolator(DecelerateInterpolator())
+                // Composite translucent panel backgrounds and their text as one layer
+                // while moving over the renderer. Redraw at the resting bounds afterward.
+                if (layerDuringMotion) anim.withLayer().withEndAction { view.invalidate() }
+                anim.start()
             }
         } else {
             view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-            view.animate().alpha(0f).translationY(offset()).setDuration(190)
+            val anim = view.animate().alpha(0f).translationY(offset()).setDuration(190)
                 .setInterpolator(DecelerateInterpolator()).withEndAction {
                     if (targets[view] == false) complete()
-                }.start()
+                }
+            if (layerDuringMotion) anim.withLayer()
+            anim.start()
         }
     }
 

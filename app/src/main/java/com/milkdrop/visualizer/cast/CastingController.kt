@@ -61,7 +61,7 @@ class CastingController(
     private val onNamePermissionNeeded: (Array<String>) -> Unit = {},
     private val onScanPermissionNeeded: (Array<String>) -> Unit = {},
 ) : Closeable {
-    data class State(val available: Boolean, val device: String? = null,
+    data class State(val device: String? = null,
         val connecting: Boolean = false, val casting: Boolean = false,
         val disconnecting: Boolean = false, val wireless: Boolean = false, val buffered: Boolean = false)
 
@@ -452,7 +452,7 @@ class CastingController(
         choices = castReceivers + wirelessRoutes + nearbyWireless + liveReceivers
         updateChooser()
         val ending = pendingDisconnect
-        onState(State(started && choices.isNotEmpty(), ending?.name ?: device,
+        onState(State(ending?.name ?: device,
             connecting || ending?.let { !it.prompted } == true, casting || ending != null, ending != null,
             presentation != null || ending != null, session != null && !CastReceiverConfig.custom))
         resolvePeerName()

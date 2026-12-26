@@ -4,6 +4,17 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+## [3.0.1] - 2026-12-26
+
+### Fixed
+
+- Keep Settings and Preset List controls inside the visible area around screen cutouts, TV overscan, and the keyboard. Restore slide-and-fade panel animations on Android TV.
+- Show Cast before any receiver is found so Wireless Display and MilkDrop Live discovery can start independently of Google Cast.
+
+### Changed
+
+- Clarify the four-tap composite shader matcher names without changing rendering.
+
 ## [3.0.0] - 2026-12-24
 
 ### Signing
@@ -509,7 +520,8 @@ in [#3](https://github.com/samir-dahal/MilkDrop/pull/3). Thank you!
 First build: projectM 4.1.7 visualizer with internal-audio and microphone capture, preset list
 with search, and tuned frame pacing for the Galaxy F15.
 
-[Unreleased]: https://github.com/samir-dahal/MilkDrop/compare/v3.0.0...HEAD
+[Unreleased]: https://github.com/samir-dahal/MilkDrop/compare/v3.0.1...HEAD
+[3.0.1]: https://github.com/samir-dahal/MilkDrop/compare/v3.0.0...v3.0.1
 [3.0.0]: https://github.com/samir-dahal/MilkDrop/compare/v2.2.0...v3.0.0
 [2.2.0]: https://github.com/samir-dahal/MilkDrop/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/samir-dahal/MilkDrop/compare/v1.1.0...v2.1.0

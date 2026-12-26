@@ -182,7 +182,7 @@ Presets and textures must be supplied separately.
 Native code is optimized in both variants, but debug remains debuggable. Debugger attachment,
 logging and build differences can affect performance; identical FPS is not guaranteed.
 
-## v3 sideload build
+## v3.0.1 sideload build
 
 Build and lint the signed universal APK from PowerShell:
 
@@ -192,16 +192,15 @@ Build and lint the signed universal APK from PowerShell:
 
 Gradle writes one APK to `app/build/outputs/apk/release/app-release.apk`. It includes
 `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`. It bundles LibVLC alongside
-Media3 ExoPlayer and can use Android MediaPlayer. The measured Gradle output is
-**84.20 MiB**, mostly from the four native LibVLC libraries.
+Media3 ExoPlayer and can use Android MediaPlayer.
 
 The APK supports Android 5.0 and newer and keeps the existing application ID. A
 matching signing key allows an in-place update from a lower version code. Version
-3.0.0 uses version code 9 and the local Android debug key for sideloading. Track titles, artist names, and artwork
+3.0.1 uses version code 10 and the local Android debug key for sideloading. Track titles, artist names, and artwork
 are temporarily removed, and the manifest omits Notification Access in all builds.
 The playback buttons, Live Wallpaper, Daydream, and touch gestures remain available.
 
-### Optimized release APK and device checks
+### Previous v3.0.0 APK and device checks
 
 The signed release artifact, `MilkDrop-3.0.0.apk`, is
 **81.36 MiB** (85,314,988 bytes) after lossless ZIP recompression. All 775 payload
@@ -227,9 +226,15 @@ passed with the same test key, Android 5.0 minimum, and LibVLC on all four ABIs.
 
 Test with the same build installed on the phone and TV.
 
-- On the Philips Ambilight UHD Android TV (2021/22), open **Settings** and
-  **Preset list**. Verify that headings, focus outlines, and edge controls remain
-  visible. Navigate from the Settings toolbar into the first row with the D-pad.
+- On the Philips Ambilight UHD Android TV (2021/22), open and close **Settings**
+  and **Preset list**. Both panels should slide and fade. Verify that headings,
+  focus outlines, and edge controls stay visible, and that D-pad focus moves from
+  the Settings toolbar to the first row.
+- On a phone, repeat in portrait and landscape. Open the keyboard in Preset List
+  and check that the search controls and results can still be reached.
+- With no Google Cast receiver nearby, reveal the controls and open **Cast**.
+  Check discovery with only a Wireless Display, then with only a MilkDrop Live
+  receiver. When Google Cast receivers are also available, they should appear first.
 - Cast from the phone to the TV with the **MilkDrop Live** subtitle. Verify that the first frame
   appears on the TV, playback continues, and **Stop cast** restores local visuals.
   If the initial stream fails, check whether the lower-resolution retry displays

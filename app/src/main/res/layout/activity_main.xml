@@ -299,7 +299,7 @@
         android:id="@+id/settingsSheet"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_gravity="bottom|center_horizontal"
+        android:layout_gravity="top|center_horizontal"
         android:orientation="vertical"
         android:background="@drawable/settings_sheet_background"
         android:clickable="true"
@@ -359,7 +359,8 @@
                     android:id="@+id/switchAutoAdvance"
                     android:nextFocusUp="@id/btnCloseSettings"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
                     android:text="@string/setting_auto_advance"
                     android:textColor="@color/overlay_content"
                     android:textSize="16sp" />
@@ -367,7 +368,8 @@
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchBeatCuts"
                     android:layout_width="match_parent"
-                    android:layout_height="48dp"
+                    android:layout_height="wrap_content"
+                    android:minHeight="48dp"
                     android:text="@string/setting_beat_cuts"
                     android:textColor="@color/overlay_content"
                     android:textSize="16sp" />

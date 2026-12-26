@@ -28,20 +28,20 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
     [=[    std::string stripped = Utils::StripComments(program);
     if (type == ShaderType::CompositeShader && stripped.find("octave") != std::string::npos)
     {
-        static const std::regex bubbleKernel(
+        static const std::regex fourTapBoxKernel(
             R"(\bconst\s+float4\s+samples\s*\[\s*4\s*\]\s*=\s*\{)"
             R"(\s*-1\.0\s*,\s*0\.0\s*,\s*0\s*,\s*0\.25\s*,)"
             R"(\s*1\.0\s*,\s*0\.0\s*,\s*0\s*,\s*0\.25\s*,)"
             R"(\s*0\.0\s*,\s*1\.0\s*,\s*0\s*,\s*0\.25\s*,)"
             R"(\s*0\.0\s*,\s*-1\.0\s*,\s*0\s*,\s*0\.25\s*\}\s*;)");
-        static const std::regex bubbleGain(
+        static const std::regex attenuatedNoiseOffsetSample(
             R"(\bret\s*\+=\s*samples\s*\[\s*i\s*\]\s*\.\s*w\s*\*\s*tex2D\s*\()"
             R"(\s*sampler_main\s*,\s*uv\s*\+\s*octave\s*\*\s*0\.5\s*\+\s*float2\s*\()"
             R"(\s*samples\s*\[\s*i\s*\]\s*\.\s*x\s*\*\s*\(\s*1\s*/\s*texsize\.x\s*\)\s*,)"
             R"(\s*samples\s*\[\s*i\s*\]\s*\.\s*y\s*\*\s*\(\s*1\s*/\s*texsize\.y\s*\)\s*\)\s*\))"
             R"((\s*\*\s*0\.2)\s*;)");
         std::smatch gain;
-        if (std::regex_search(stripped, bubbleKernel) && std::regex_search(stripped, gain, bubbleGain))
+        if (std::regex_search(stripped, fourTapBoxKernel) && std::regex_search(stripped, gain, attenuatedNoiseOffsetSample))
         {
             // The stripped copy preserves offsets into the original shader.
             program.erase(gain.position(1), gain.length(1));

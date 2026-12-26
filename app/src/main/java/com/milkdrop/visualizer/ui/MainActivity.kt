@@ -50,6 +50,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.isVisible
 import androidx.core.view.updateLayoutParams
 import androidx.core.view.updatePadding
@@ -133,7 +134,7 @@ open class MainActivity : AppCompatActivity() {
     private lateinit var presetAdapter: PresetListAdapter
     private lateinit var settings: AppSettings
     private var castingController: CastingController? = null
-    private var castState = CastingController.State(false)
+    private var castState = CastingController.State()
     private var castButtonIconResource = 0
     private var tvReceiver: DirectCastReceiver? = null
     private var receivingLive = false
@@ -973,10 +974,11 @@ open class MainActivity : AppCompatActivity() {
 
     private fun updateCastButton() {
         val state = castState
+        // Opening the picker starts active discovery, including wireless displays that
+        // Android does not expose as idle routes.
         val visible = controlsShown && !receivingLive &&
             !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible &&
-            foreground && castingController != null &&
-            (state.available || state.device != null || state.connecting || state.disconnecting)
+            foreground && castingController != null
         topUtilitiesMotion.setCastVisible(visible)
         val label = when {
             state.disconnecting -> R.string.cast_disconnecting
@@ -1096,32 +1098,39 @@ open class MainActivity : AppCompatActivity() {
                 maxOf(systemInsets.left, tvHorizontal), maxOf(systemInsets.top, tvVertical),
                 maxOf(systemInsets.right, tvHorizontal), maxOf(systemInsets.bottom, tvVertical),
             )
-            if (television) {
+            val sheetParams = binding.settingsSheet.layoutParams as FrameLayout.LayoutParams
+            val sideClearance = maxOf(bars.left, bars.right)
+            val limitSheetWidth = television || resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+            val panelWidth = if (limitSheetWidth) {
+                val safeWidth = (rootWidth - 2 * sideClearance).coerceAtLeast(1)
+                minOf(dp(LANDSCAPE_SHEET_WIDTH_DP), safeWidth)
+            } else ViewGroup.LayoutParams.MATCH_PARENT
+            val panelTop = if (television) bars.top else 0
+            val panelBottom = if (television) bars.bottom else 0
+            if (sheetParams.width != panelWidth || sheetParams.topMargin != panelTop ||
+                sheetParams.bottomMargin != panelBottom) {
                 binding.settingsSheet.updateLayoutParams<FrameLayout.LayoutParams> {
-                    leftMargin = bars.left
-                    topMargin = bars.top
-                    rightMargin = bars.right
-                    bottomMargin = bars.bottom
-                    width = minOf(dp(LANDSCAPE_SHEET_WIDTH_DP), (rootWidth - bars.left - bars.right).coerceAtLeast(1))
+                    width = panelWidth
+                    topMargin = panelTop
+                    bottomMargin = panelBottom
                 }
             }
             binding.controlBar.updatePadding(
                 left = barPadding.left, right = barPadding.right,
                 bottom = barPadding.bottom + bars.bottom,
             )
-            val cutout = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.displayCutout())
-            val sheetWidth = binding.settingsSheet.layoutParams.width.takeIf { it > 0 } ?: rootWidth
-            val sideGap = ((rootWidth - sheetWidth) / 2).coerceAtLeast(0)
-            val sidePadding = if (television) 0 else (maxOf(bars.left, bars.right) - sideGap).coerceAtLeast(0)
+            val sideGap = if (panelWidth > 0) (rootWidth - panelWidth) / 2 else 0
+            val keyboardBottom = insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            val bottomInset = maxOf(bars.bottom, keyboardBottom)
             binding.settingsSheet.updatePadding(
-                left = sheetPadding.left + sidePadding,
-                top = sheetPadding.top + if (television) 0 else cutout.top,
-                right = sheetPadding.right + sidePadding,
-                bottom = sheetPadding.bottom + if (television) 0 else bars.bottom,
+                left = sheetPadding.left + (bars.left - sideGap).coerceAtLeast(0),
+                top = sheetPadding.top + bars.top - panelTop,
+                right = sheetPadding.right + (bars.right - sideGap).coerceAtLeast(0),
+                bottom = sheetPadding.bottom + bottomInset - panelBottom,
             )
             binding.playlistPanel.updatePadding(
                 left = panelPadding.left + bars.left, top = panelPadding.top + bars.top,
-                right = panelPadding.right + bars.right, bottom = panelPadding.bottom + bars.bottom,
+                right = panelPadding.right + bars.right, bottom = panelPadding.bottom + bottomInset,
             )
             binding.presetHeader.updateLayoutParams<ViewGroup.MarginLayoutParams> {
                 topMargin = headerMargin + bars.top
@@ -1181,7 +1190,6 @@ open class MainActivity : AppCompatActivity() {
 
     private fun applyOrientation(orientation: Int) {
         val landscape = orientation == Configuration.ORIENTATION_LANDSCAPE
-        val density = resources.displayMetrics.density
         val split = (landscape || isTelevision()) && resources.configuration.screenWidthDp >= 520
         val stacked = split || resources.configuration.screenWidthDp < 350 || resources.configuration.fontScale >= 1.3f
         binding.presetControls.orientation = if (stacked) LinearLayout.VERTICAL else LinearLayout.HORIZONTAL
@@ -1223,11 +1231,6 @@ open class MainActivity : AppCompatActivity() {
         presetCorner?.let { overlays.reset(it, controlsShown) }
         overlays.reset(binding.mediaDock, !split || controlsShown)
         applyAppearance(appearance)
-        binding.settingsSheet.updateLayoutParams<FrameLayout.LayoutParams> {
-            width = if (landscape) minOf((LANDSCAPE_SHEET_WIDTH_DP * density).toInt(),
-                resources.displayMetrics.widthPixels) else ViewGroup.LayoutParams.MATCH_PARENT
-            height = ViewGroup.LayoutParams.MATCH_PARENT
-        }
         ViewCompat.requestApplyInsets(binding.root)
     }
 
@@ -2141,14 +2144,15 @@ open class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun panelMotionEdge() =
-        if (isTelevision()) OverlayMotion.Edge.FADE else OverlayMotion.Edge.BOTTOM
+    private fun setPanelVisible(panel: View, visible: Boolean, finish: () -> Unit = {}) {
+        overlays.setVisible(panel, visible, OverlayMotion.Edge.BOTTOM, layerDuringMotion = true, finish = finish)
+    }
 
     private fun openSettingsSheet() {
         val opening = !binding.settingsSheet.isVisible
         if (opening) restoreControlsAfterSettings = controlsShown
         setDockVisible(false)
-        overlays.setVisible(binding.settingsSheet, true, panelMotionEdge())
+        setPanelVisible(binding.settingsSheet, true)
         binding.engineAppVersion.text = getString(R.string.engine_app_version, BuildConfig.VERSION_NAME)
         binding.engineVersionInfo.text = getString(R.string.engine_version_info,
             BuildConfig.PROJECTM_VERSION, BuildConfig.PROJECTM_EVAL_VERSION)
@@ -2156,10 +2160,13 @@ open class MainActivity : AppCompatActivity() {
             BuildConfig.PROJECTM_VERSION, BuildConfig.PROJECTM_COMMIT)
         binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
         refreshSettingsInfo.run()
-        binding.settingsScroll.scrollTo(0, 0)
+        if (opening) binding.settingsSheet.doOnPreDraw {
+            if (closingPanel || !binding.settingsSheet.isVisible) return@doOnPreDraw
+            if (isTelevision()) binding.btnCloseSettings.requestFocus()
+            else if (remoteNavigation) binding.switchAutoAdvance.requestFocus()
+            binding.settingsScroll.scrollTo(0, 0)
+        }
         closePanelOnBack.isEnabled = true
-        if (isTelevision()) binding.btnCloseSettings.requestFocus()
-        else if (remoteNavigation) binding.switchAutoAdvance.requestFocus()
         updateTopLabel()
     }
 
@@ -2168,7 +2175,7 @@ open class MainActivity : AppCompatActivity() {
         closingPanel = true
         val showControls = restoreControlsAfterSettings
         binding.settingsSheet.removeCallbacks(refreshSettingsInfo)
-        overlays.setVisible(binding.settingsSheet, false, panelMotionEdge()) {
+        setPanelVisible(binding.settingsSheet, false) {
             closingPanel = false
             if (launchedFromAmbientPicker) {
                 finish()
@@ -2296,7 +2303,7 @@ open class MainActivity : AppCompatActivity() {
         val query = binding.playlistSearch.text.toString()
         val entries = PresetSearch.filter(visibleEntries(), query)
         updateFavouritesOnlyButton()
-        overlays.setVisible(binding.playlistPanel, true, panelMotionEdge())
+        setPanelVisible(binding.playlistPanel, true)
         closePanelOnBack.isEnabled = true
         updateTopLabel()
         showSearchResults(entries, query)
@@ -2345,7 +2352,7 @@ open class MainActivity : AppCompatActivity() {
         // swallowing taps meant for) the controls.
         binding.playlistSearch.clearFocus()
         WindowCompat.getInsetsController(window, binding.playlistSearch).hide(WindowInsetsCompat.Type.ime())
-        overlays.setVisible(binding.playlistPanel, false, panelMotionEdge()) {
+        setPanelVisible(binding.playlistPanel, false) {
         if (ambientPicker) {
             favouritesOnly = savedLibraryFavourites
             binding.playlistSearch.setText(savedLibraryQuery)

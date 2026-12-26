@@ -62,8 +62,8 @@ android {
         applicationId = "com.milkdrop.visualizer"
         minSdk = 21
         targetSdk = 35
-        versionCode = 9
-        versionName = "3.0.0"
+        versionCode = 10
+        versionName = "3.0.1"
         buildConfigField("String", "PROJECTM_VERSION", "\"$projectmVersion\"")
         buildConfigField("String", "PROJECTM_EVAL_VERSION", "\"$projectmEvalVersion\"")
         buildConfigField("String", "PROJECTM_COMMIT", "\"$projectmCommit\"")

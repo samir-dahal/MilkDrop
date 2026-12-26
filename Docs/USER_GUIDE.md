@@ -166,8 +166,10 @@ disappears.
 - **Miracast / Wireless Display and external displays:** Cast lists Google Cast receivers
   first, followed by system displays, wireless display peers, and MilkDrop Live. All rows
   follow the active appearance and font, including devices found after the picker opens.
-  Open **Settings → Wireless display / Miracast…** to reach
-  Android's picker even before the Cast button appears. The shortcut can open connection
+  The **Cast** button is available whenever the visualizer controls are shown, so you
+  can open the picker and start discovery before any receiver has appeared.
+  Open **Settings → Wireless display / Miracast…** to reach Android's picker.
+  The shortcut can open connection
   settings if Android lacks a dedicated picker. Cast lists Android video routes and
   connected presentation displays. On Android 11 and newer, opening Cast also scans
   for Wi-Fi Direct peers that advertise wireless display receiver support. Allow Nearby
