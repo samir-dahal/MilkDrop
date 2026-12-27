@@ -20,6 +20,12 @@ patch_projectm_copy(hlslparser vendor/hlslparser/src/HLSLParser.cpp
     [=[Intrinsic( "fwidth", HLSLBaseType_Float,  HLSLBaseType_Float3 )]=] [=[Intrinsic( "fwidth", HLSLBaseType_Float3,  HLSLBaseType_Float3 )]=]
     [=[Intrinsic( "fwidth", HLSLBaseType_Float,  HLSLBaseType_Float4 )]=] [=[Intrinsic( "fwidth", HLSLBaseType_Float4,  HLSLBaseType_Float4 )]=]
  )
+# Resolve value references with the same spelling as their declarations. Only
+# calls use the intrinsic mapping, since a local can be named e.g. round.
+patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
+    [=[        OutputIdentifier(identifierExpression->name);]=]
+    [=[        m_writer.Write("%s", GetSafeIdentifierName(identifierExpression->name));]=]
+)
 patch_projectm_copy(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
     [=[    // Remap intrinstic functions.]=]
     [=[    // Remap intrinstic functions.
