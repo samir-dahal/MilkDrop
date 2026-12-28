@@ -25,17 +25,24 @@ internal class WirelessDisplayDiscovery(context: Context) : Closeable {
     private var channel: WifiP2pManager.Channel? = null
     private var startedScan = false
     private var nextRead: Runnable? = null
-    private val timeout = Runnable { close() }
+    private var timeout: Runnable? = null
 
-    @SuppressLint("MissingPermission") // The Cast picker checks the Wi-Fi Direct permissions before starting.
+    @SuppressLint("MissingPermission") // The controller checks Wi-Fi Direct permissions before starting.
     fun start(onReceivers: (List<String>) -> Unit) {
-        close()
-        if (Build.VERSION.SDK_INT < 30) return
+        if (channel != null || Build.VERSION.SDK_INT < 30) return
         val service = manager ?: return
-        val connection = runCatching { service.initialize(app, main.looper, null) }.getOrNull() ?: return
+        val connection = runCatching { service.initialize(app, main.looper, null) }.getOrNull()
+        if (connection == null) {
+            onReceivers(emptyList())
+            return
+        }
         channel = connection
+        var receivedPeers = false
         val deadline = SystemClock.elapsedRealtime() + 14_000
-        main.postDelayed(timeout, 15_000)
+        timeout = Runnable {
+            close()
+            if (!receivedPeers) onReceivers(emptyList())
+        }.also { main.postDelayed(it, 15_000) }
 
         val readPeers = object : Runnable {
             override fun run() {
@@ -48,11 +55,13 @@ internal class WirelessDisplayDiscovery(context: Context) : Closeable {
                             if (!wfd.isEnabled || wfd.deviceType !in RECEIVER_TYPES) return@mapNotNull null
                             peer.deviceName?.trim()?.takeIf(String::isNotEmpty)
                         }
+                        receivedPeers = true
                         onReceivers(names.distinctBy { it.lowercase() }.sortedWith(String.CASE_INSENSITIVE_ORDER))
                         if (channel === connection) main.postDelayed(this, 1_500)
                     }
                 } catch (_: RuntimeException) {
                     close()
+                    onReceivers(emptyList())
                 }
             }
         }
@@ -77,7 +86,8 @@ internal class WirelessDisplayDiscovery(context: Context) : Closeable {
     }
 
     override fun close() {
-        main.removeCallbacks(timeout)
+        timeout?.let(main::removeCallbacks)
+        timeout = null
         nextRead?.let(main::removeCallbacks)
         nextRead = null
         val connection = channel

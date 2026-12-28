@@ -59,11 +59,11 @@ class CastingController(
     private val onState: (State) -> Unit,
     private val onError: () -> Unit,
     private val onNamePermissionNeeded: (Array<String>) -> Unit = {},
-    private val onScanPermissionNeeded: (Array<String>) -> Unit = {},
 ) : Closeable {
     data class State(val device: String? = null,
         val connecting: Boolean = false, val casting: Boolean = false,
-        val disconnecting: Boolean = false, val wireless: Boolean = false, val buffered: Boolean = false)
+        val disconnecting: Boolean = false, val wireless: Boolean = false, val buffered: Boolean = false,
+        val receiverAvailable: Boolean = false)
 
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
@@ -73,7 +73,13 @@ class CastingController(
     private val connectedPeer = ConnectedDisplayPeer(context)
     private val wirelessDiscovery = WirelessDisplayDiscovery(context)
     private var wirelessPeers = emptyList<String>()
-    private var scanPermissionRequested = false
+    private val scanWireless = object : Runnable {
+        override fun run() {
+            if (!started || closed) return
+            if (device == null && pendingDisconnect == null) scanWirelessDisplays()
+            main.postDelayed(this, 45_000)
+        }
+    }
     private var peerName: Pair<Int, String>? = null
     private var peerQueryActive = false
     private var peerQueryAttempts = 0
@@ -248,6 +254,7 @@ class CastingController(
         displays.registerDisplayListener(displayEvents, main)
         directDiscovery.start()
         discover(active = false)
+        if (wirelessDiscovery.isSupported) scanWireless.run()
         castContext?.sessionManager?.addSessionManagerListener(sessions, CastSession::class.java)
         refresh()
         if (pendingDisconnect != null) verifyDisconnect(prompt = false) else adoptConnectedDisplay()
@@ -262,6 +269,7 @@ class CastingController(
         main.removeCallbacks(checkDisconnect)
         displays.unregisterDisplayListener(displayEvents)
         directDiscovery.stop()
+        main.removeCallbacks(scanWireless)
         wirelessDiscovery.close()
         wirelessPeers = emptyList()
         chooser?.dismiss(); chooser = null
@@ -273,18 +281,10 @@ class CastingController(
     fun chooseOrStop() {
         if (!started || chooser != null) return
         if (device != null || pendingDisconnect != null) { requestStop(); return }
-        if (wirelessDiscovery.isSupported && !scanPermissionRequested && WirelessDisplaySettings.available(context)) {
-            val missing = connectedPeer.missingPermissions()
-            if (missing.isNotEmpty()) {
-                scanPermissionRequested = true
-                onScanPermissionNeeded(missing)
-                return
-            }
-        }
         showChooser()
     }
 
-    fun showChooser() {
+    private fun showChooser() {
         if (!started || chooser != null || device != null || pendingDisconnect != null) return
         refresh()
         val style = AppearancePreferences(context).read()
@@ -297,15 +297,31 @@ class CastingController(
             chooser = null
             chooserRows = null
             displayedChoices = emptyList()
-            wirelessDiscovery.close()
-            wirelessPeers = emptyList()
             if (started) discover(active = false)
         }
         updateChooser(force = true)
         card.show()
         discover(active = true)
-        if (connectedPeer.missingPermissions().isEmpty() && WirelessDisplaySettings.available(context)) {
-            wirelessDiscovery.start { names ->
+        scanWirelessDisplays()
+    }
+
+    fun wirelessDiscoveryPermissions(): Array<String> =
+        if (wirelessDiscovery.isSupported) connectedPeer.missingPermissions() else emptyArray()
+
+    private fun scanWirelessDisplays() {
+        if (!wirelessDiscovery.isSupported) return
+        if (wirelessDiscoveryPermissions().isNotEmpty()) {
+            if (wirelessPeers.isNotEmpty()) {
+                wirelessPeers = emptyList()
+                refresh()
+            }
+            return
+        }
+
+        // If a scan cannot report any peers (for example after Wi-Fi is disabled),
+        // expire the previous results instead of showing the Cast button indefinitely.
+        wirelessDiscovery.start { names ->
+            if (wirelessPeers != names) {
                 wirelessPeers = names
                 refresh()
             }
@@ -454,7 +470,8 @@ class CastingController(
         val ending = pendingDisconnect
         onState(State(ending?.name ?: device,
             connecting || ending?.let { !it.prompted } == true, casting || ending != null, ending != null,
-            presentation != null || ending != null, session != null && !CastReceiverConfig.custom))
+            presentation != null || ending != null, session != null && !CastReceiverConfig.custom,
+            receiverAvailable = started && choices.isNotEmpty()))
         resolvePeerName()
     }
 

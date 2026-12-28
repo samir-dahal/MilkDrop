@@ -232,9 +232,11 @@ Test with the same build installed on the phone and TV.
   the Settings toolbar to the first row.
 - On a phone, repeat in portrait and landscape. Open the keyboard in Preset List
   and check that the search controls and results can still be reached.
-- With no Google Cast receiver nearby, reveal the controls and open **Cast**.
-  Check discovery with only a Wireless Display, then with only a MilkDrop Live
-  receiver. When Google Cast receivers are also available, they should appear first.
+- Reveal the controls with no receivers nearby and check that **Cast** is hidden.
+  Allow wireless discovery from **Settings → Wireless display / Miracast…** if prompted.
+  Make only a Wireless Display discoverable, then repeat with only a MilkDrop Live
+  receiver. Check that either makes **Cast** appear. When Google Cast receivers
+  are also available, they should appear first.
 - Cast from the phone to the TV with the **MilkDrop Live** subtitle. Verify that the first frame
   appears on the TV, playback continues, and **Stop cast** restores local visuals.
   If the initial stream fails, check whether the lower-resolution retry displays

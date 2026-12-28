@@ -166,14 +166,12 @@ disappears.
 - **Miracast / Wireless Display and external displays:** Cast lists Google Cast receivers
   first, followed by system displays, wireless display peers, and MilkDrop Live. All rows
   follow the active appearance and font, including devices found after the picker opens.
-  The **Cast** button is available whenever the visualizer controls are shown, so you
-  can open the picker and start discovery before any receiver has appeared.
-  Open **Settings → Wireless display / Miracast…** to reach Android's picker.
-  The shortcut can open connection
-  settings if Android lacks a dedicated picker. Cast lists Android video routes and
-  connected presentation displays. On Android 11 and newer, opening Cast also scans
-  for Wi-Fi Direct peers that advertise wireless display receiver support. Allow Nearby
-  devices on Android 13 and newer, or Location access on Android 11–12, for this scan.
+  **Cast** appears in the visualizer controls when MilkDrop finds a receiver.
+  Cast lists Android video routes and connected presentation displays. On Android 11
+  and newer, MilkDrop also scans in the foreground for Wi-Fi Direct peers that
+  advertise wireless display support. Use **Settings → Wireless display / Miracast…**
+  to grant Nearby devices access on Android 13 and newer, or Location access on
+  Android 11–12. That shortcut opens Android's picker or connection settings.
   Selecting a detected receiver marked **Pair in Settings** opens Android's picker.
   Samsung Smart View and other system pickers may still show displays whose receiver
   details Android does not share with apps. Connect there and return to MilkDrop to

@@ -290,17 +290,15 @@ open class MainActivity : AppCompatActivity() {
             castingController?.refreshReceiverName()
         }
 
-    private var reopenCastChooser = false
-    private val castScanPermissionsLauncher =
+    private val wirelessSettingsPermissionsLauncher =
         registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            reopenCastChooser = true
-            if (foreground) showCastChooserAfterPermission()
+            openWirelessDisplaySettings()
         }
 
-    private fun showCastChooserAfterPermission() {
-        if (!reopenCastChooser) return
-        reopenCastChooser = false
-        castingController?.showChooser()
+    private fun openWirelessDisplaySettings() {
+        if (castingController?.openWirelessDisplaySettings() != true) {
+            Toast.makeText(this, R.string.cast_wireless_unavailable, Toast.LENGTH_LONG).show()
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -427,10 +425,6 @@ open class MainActivity : AppCompatActivity() {
             onNamePermissionNeeded = { permissions ->
                 Toast.makeText(this, R.string.cast_name_permission, Toast.LENGTH_LONG).show()
                 castNamePermissionsLauncher.launch(permissions)
-            },
-            onScanPermissionNeeded = { permissions ->
-                Toast.makeText(this, R.string.cast_scan_permission, Toast.LENGTH_LONG).show()
-                castScanPermissionsLauncher.launch(permissions)
             })
         binding.btnCast.setOnClickListener { castingController?.chooseOrStop() }
         androidx.appcompat.widget.TooltipCompat.setTooltipText(binding.btnCast, getText(R.string.cast_start))
@@ -974,11 +968,10 @@ open class MainActivity : AppCompatActivity() {
 
     private fun updateCastButton() {
         val state = castState
-        // Opening the picker starts active discovery, including wireless displays that
-        // Android does not expose as idle routes.
         val visible = controlsShown && !receivingLive &&
             !binding.settingsSheet.isVisible && !binding.playlistPanel.isVisible &&
-            foreground && castingController != null
+            foreground && castingController != null &&
+            (state.receiverAvailable || state.device != null || state.connecting || state.disconnecting)
         topUtilitiesMotion.setCastVisible(visible)
         val label = when {
             state.disconnecting -> R.string.cast_disconnecting
@@ -1311,7 +1304,6 @@ open class MainActivity : AppCompatActivity() {
         if (binding.settingsSheet.isVisible) refreshSettingsInfo.run()
         if (!launchedFromAmbientPicker) surfaceView.onResume()
         castingController?.start()
-        showCastChooserAfterPermission()
         tvReceiver?.start()
         if (resumeAudioAfterReceiver) {
             resumeAudioAfterReceiver = false
@@ -1596,8 +1588,12 @@ open class MainActivity : AppCompatActivity() {
         binding.btnControlsHelp.setOnClickListener { showWelcome(firstRun = false) }
         binding.btnWirelessDisplay.isVisible = castingController != null && WirelessDisplaySettings.available(this)
         binding.btnWirelessDisplay.setOnClickListener {
-            if (castingController?.openWirelessDisplaySettings() != true) {
-                Toast.makeText(this, R.string.cast_wireless_unavailable, Toast.LENGTH_LONG).show()
+            val missing = castingController?.wirelessDiscoveryPermissions() ?: emptyArray<String>()
+            if (missing.isEmpty()) {
+                openWirelessDisplaySettings()
+            } else {
+                Toast.makeText(this, R.string.cast_scan_permission, Toast.LENGTH_LONG).show()
+                wirelessSettingsPermissionsLauncher.launch(missing)
             }
         }
         binding.btnAppearance.setOnClickListener {

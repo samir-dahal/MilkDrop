@@ -56,7 +56,7 @@ MilkDrop renders MilkDrop and [projectM](https://github.com/projectM-visualizer/
 
 ## New in 3.0.1
 
-Settings and Preset List account for screen cutouts, TV overscan, and the keyboard. Both panels use the same slide-and-fade animation on phones and Android TV. Open **Cast** from the visible controls to discover Wireless Display and MilkDrop Live receivers even when no Google Cast receiver is nearby.
+Settings and Preset List account for screen cutouts, TV overscan, and the keyboard. Both panels use the same slide-and-fade animation on phones and Android TV. **Cast** appears in the visualizer controls when MilkDrop finds a receiver, including Wireless Display and MilkDrop Live.
 
 The universal APK supports Android 5.0 and newer and bundles LibVLC for ARM and x86 in both 32-bit and 64-bit variants.
 
