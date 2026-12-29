@@ -194,15 +194,15 @@ patch_projectm_source(hlslparser vendor/hlslparser/src/HLSLParser.cpp
 # shares with HLSL, but keep calls to them as they are (GLSL doesn't allow user functions with
 # those names, so a call by that name is always the built-in).
 patch_projectm_source(hlslparser vendor/hlslparser/src/GLSLGenerator.h
-    "s_numReservedWords = 10;" "s_numReservedWords = 12 + 24;"
+    "s_numReservedWords = 10;" "s_numReservedWords = 13 + 24;"
 )
 patch_projectm_source(hlslparser vendor/hlslparser/src/GLSLGenerator.cpp
     [=[        "sample",]=]
-    [=[        "sample", "smooth", "active",
+    [=[        "sample", "smooth", "active", "flat",
         // GLSL built-in functions; must stay last (see kFirstBuiltinFunctionWord).
         "cross", "dot", "length", "distance", "normalize", "reflect", "refract", "step", "sign", "min", "max", "clamp", "pow", "exp", "log", "sqrt", "abs", "floor", "ceil", "sin", "cos", "tan", "radians", "degrees",]=]
     [=[const char* GLSLGenerator::s_reservedWord[] =]=]
-    [=[static const int kFirstBuiltinFunctionWord = 12;
+    [=[static const int kFirstBuiltinFunctionWord = 13;
 const char* GLSLGenerator::s_reservedWord[] =]=]
     [=[OutputIdentifier(functionName);]=]
     [=[bool isBuiltinFunctionCall = false;

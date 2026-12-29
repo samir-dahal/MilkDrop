@@ -376,8 +376,39 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerPixelMesh.c
     [=[milkdrop::CompatibleWarpVertexShader(staticShaders->GetPresetWarpVertexShader(), true),]=]
 )
 
-# Register a private evaluator intrinsic so presets can still use a variable named sound.
 target_include_directories(projectM_eval PRIVATE "${PROJECTM_SOURCE_DIR}/vendor/projectm-eval/projectm-eval")
+# An intrinsic name can also be a variable (for example "band" in Orrery).
+# The evaluator scans a complete NUL-terminated source buffer, so temporarily
+# restore the character Flex saved at the end of the identifier to look ahead.
+patch_projectm_source(projectM_eval vendor/projectm-eval/projectm-eval/Scanner.c
+    [=[                        if (prjm_eval_compiler_name_is_function(cctx, yytext))]=]
+    [=[                        char* after_name = yytext + yyleng;
+                        *after_name = yyg->yy_hold_char;
+                        const char* next = after_name;
+                        for (;;)
+                        {
+                            next += strspn(next, " \t\r\n\v\f");
+                            if (next[0] == '/' && next[1] == '*')
+                            {
+                                const char* end = strstr(next + 2, "*/");
+                                if (!end) break;
+                                next = end + 2;
+                            }
+                            else if (next[0] == '/' && next[1] == '/')
+                            {
+                                next += strcspn(next, "\r\n");
+                            }
+                            else
+                            {
+                                break;
+                            }
+                        }
+                        const int is_call = *next == '(';
+                        *after_name = '\0';
+                        if (is_call && prjm_eval_compiler_name_is_function(cctx, yytext))]=]
+)
+
+# Register a private evaluator intrinsic so presets can still use a variable named sound.
 patch_projectm_source(projectM_eval vendor/projectm-eval/projectm-eval/TreeFunctions.c
     [=[static prjm_eval_function_def_t intrinsic_function_table[] = {]=]
     [=[extern PRJM_EVAL_F milkdrop_beta_sound(PRJM_EVAL_F first, PRJM_EVAL_F last);

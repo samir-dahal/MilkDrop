@@ -53,7 +53,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/MilkdropShader
     [=[// Only spaces and tabs may follow the keyword: "\s" would also match a line break, so a comment ending with
 // the word "sampler" would erase the whole following line of code.
 static const std::regex samplerDeclaration("sampler(2D|3D|)([ \\t]+|\\().*");]=]
-    [=[static const std::regex samplerDeclaration(R"(\bsampler(?:1D|2D|3D|CUBE)?[ \t]+[A-Za-z_]\w*(?:[ \t]*,[ \t]*[A-Za-z_]\w*)*\s*;)");]=]
+    [=[static const std::regex samplerDeclaration(R"(\bsampler(?:1D|2D|3D|CUBE)?[ \t]+[A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*\s*;)");]=]
     [=[    // Remove previous shader declarations
     // ToDo: Quite some presets declare a sampler_state{} struct to change the wrap mode.
     //       The below code causes invalid syntax as it leaves part of the expression.
