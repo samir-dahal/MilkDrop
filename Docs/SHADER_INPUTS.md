@@ -113,6 +113,11 @@ per-vertex, custom-wave and custom-shape equation contexts.
 
 Preset equations expose `q1` through `q64`, and warp/composite shaders can read those
 values. These are separate from the local system clock and pointer inputs.
+
+Custom waves and shapes have local registers `t1` through `t16`. Waveform 0 feeds
+its final per-point `q1` through `q16` values back as `w1` through `w16` for the
+next frame. Assigning a `w` variable locally keeps it local to that equation context.
+
 See [shader functions](SHADER_FUNCTIONS.md) for additional HLSL functions and translation
 behavior, and the [user guide](USER_GUIDE.md#settings) for mesh, quality and Screen-Dependent Render Mode.
 

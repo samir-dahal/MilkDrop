@@ -1,4 +1,10 @@
 # MilkDrop 1.05 beta equation and render state.
+patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/Constants.hpp
+    [=[static constexpr int TVarCount = 8;]=]
+    [=[static constexpr int WVarCount = 16;
+static_assert(WVarCount <= QVarCount, "Wave feedback reads the first WVarCount q variables");
+static constexpr int TVarCount = 16;]=]
+)
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PresetState.hpp
     [=[    bool texWrap{true};]=]
     [=[    bool texWrap{true};
@@ -9,8 +15,8 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PresetState.hp
     int y_wrap_mode{-1};
     int x_echo_wrap{-1};
     int y_echo_wrap{-1};
-    std::array<double, 8> waveValues{};
-    std::array<double, 8> frameWaveValues{};]=]
+    std::array<double, WVarCount> waveValues{};
+    std::array<double, WVarCount> frameWaveValues{};]=]
 )
 
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PresetState.cpp
@@ -35,7 +41,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerFrameContex
     PRJM_EVAL_F* y_wrap_mode{};
     PRJM_EVAL_F* x_echo_wrap{};
     PRJM_EVAL_F* y_echo_wrap{};
-    PRJM_EVAL_F* w_vars[8]{};
+    PRJM_EVAL_F* w_vars[WVarCount]{};
     unsigned localWaveVariables{};]=]
 )
 
@@ -49,7 +55,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerFrameContex
     REG_VAR(y_wrap_mode);
     REG_VAR(x_echo_wrap);
     REG_VAR(y_echo_wrap);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
     {
         const auto name = "w" + std::to_string(i + 1);
         w_vars[i] = projectm_eval_context_register_variable(perFrameCodeContext, name.c_str());
@@ -63,7 +69,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerFrameContex
     *y_wrap_mode = state.y_wrap_mode;
     *x_echo_wrap = state.x_echo_wrap;
     *y_echo_wrap = state.y_echo_wrap;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
         if (!(localWaveVariables & (1u << i))) *w_vars[i] = state.waveValues[i];]=]
 )
 
@@ -73,7 +79,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerPixelContex
     PRJM_EVAL_F* decay_r{};
     PRJM_EVAL_F* decay_g{};
     PRJM_EVAL_F* decay_b{};
-    PRJM_EVAL_F* w_vars[8]{};
+    PRJM_EVAL_F* w_vars[WVarCount]{};
     unsigned localWaveVariables{};]=]
 )
 
@@ -83,7 +89,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerPixelContex
     REG_VAR(decay_r);
     REG_VAR(decay_g);
     REG_VAR(decay_b);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
     {
         const auto name = "w" + std::to_string(i + 1);
         w_vars[i] = projectm_eval_context_register_variable(perPixelCodeContext, name.c_str());
@@ -91,7 +97,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/PerPixelContex
     [=[    for (int q = 0; q < QVarCount; q++)
     {
         state.frameQVariables]=]
-    [=[    for (int i = 0; i < 8; ++i)
+    [=[    for (int i = 0; i < WVarCount; ++i)
     {
         state.frameWaveValues[i] = *perFrameState.w_vars[i];
         if (!(localWaveVariables & (1u << i))) *w_vars[i] = state.frameWaveValues[i];
@@ -110,7 +116,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/ShapePerFrameC
     PRJM_EVAL_F* tex_cy{};
     PRJM_EVAL_F* x_wrap_mode{};
     PRJM_EVAL_F* y_wrap_mode{};
-    PRJM_EVAL_F* w_vars[8]{};
+    PRJM_EVAL_F* w_vars[WVarCount]{};
     unsigned localWaveVariables{};]=]
 )
 
@@ -122,7 +128,7 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/ShapePerFrameC
     REG_VAR(tex_cy);
     REG_VAR(x_wrap_mode);
     REG_VAR(y_wrap_mode);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
     {
         const auto name = "w" + std::to_string(i + 1);
         w_vars[i] = projectm_eval_context_register_variable(perFrameCodeContext, name.c_str());
@@ -134,14 +140,14 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/ShapePerFrameC
     *tex_cy = shape.m_tex_cy;
     *x_wrap_mode = shape.m_x_wrap_mode;
     *y_wrap_mode = shape.m_y_wrap_mode;
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
         if (!(localWaveVariables & (1u << i))) *w_vars[i] = state.frameWaveValues[i];]=]
 )
 
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/WaveformPerFrameContext.hpp
     [=[    PRJM_EVAL_F* q_vars[QVarCount]{};]=]
     [=[    PRJM_EVAL_F* q_vars[QVarCount]{};
-    PRJM_EVAL_F* w_vars[8]{};
+    PRJM_EVAL_F* w_vars[WVarCount]{};
     unsigned localWaveVariables{};]=]
 )
 
@@ -150,11 +156,11 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/WaveformPerFra
     }]=]
     [=[        *q_vars[q] = *presetPerFrameContext.q_vars[q];
     }
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
         if (!(localWaveVariables & (1u << i))) *w_vars[i] = *presetPerFrameContext.w_vars[i];]=]
     [=[    REG_VAR(time);]=]
     [=[    REG_VAR(time);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
     {
         const auto name = "w" + std::to_string(i + 1);
         w_vars[i] = projectm_eval_context_register_variable(perFrameCodeContext, name.c_str());
@@ -164,14 +170,14 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/WaveformPerFra
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/WaveformPerPointContext.hpp
     [=[    PRJM_EVAL_F* q_vars[QVarCount]{};]=]
     [=[    PRJM_EVAL_F* q_vars[QVarCount]{};
-    PRJM_EVAL_F* w_vars[8]{};
+    PRJM_EVAL_F* w_vars[WVarCount]{};
     unsigned localWaveVariables{};]=]
 )
 
 patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/WaveformPerPointContext.cpp
     [=[    REG_VAR(time);]=]
     [=[    REG_VAR(time);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
     {
         const auto name = "w" + std::to_string(i + 1);
         w_vars[i] = projectm_eval_context_register_variable(perPointCodeContext, name.c_str());
@@ -235,14 +241,14 @@ patch_projectm_copy(MilkdropPreset src/libprojectM/MilkdropPreset/CustomWaveform
 {]=]
     [=[void CustomWaveform::InitPerPointEvaluationVariables()
 {
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < WVarCount; ++i)
         if (!(m_perPointContext.localWaveVariables & (1u << i)))
             *m_perPointContext.w_vars[i] = *m_perFrameContext.w_vars[i];]=]
     [=[    if (alignEdgeLine)
     {]=]
     [=[    if (m_index == 0)
     {
-        for (int i = 0; i < 8; ++i) m_presetState.waveValues[i] = *m_perPointContext.q_vars[i];
+        for (int i = 0; i < WVarCount; ++i) m_presetState.waveValues[i] = *m_perPointContext.q_vars[i];
     }
 
     if (alignEdgeLine)

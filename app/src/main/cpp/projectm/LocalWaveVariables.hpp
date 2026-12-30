@@ -6,7 +6,7 @@
 
 namespace milkdrop {
 
-// PresetFileParser has already stripped comments. Bare w1–w8 assignments
+// PresetFileParser has already stripped comments. Bare w1–w16 assignments
 // predate waveform feedback, so those variables retain their evaluator state.
 inline unsigned FindLocalWaveVariables(std::string_view code)
 {
@@ -15,10 +15,17 @@ inline unsigned FindLocalWaveVariables(std::string_view code)
         return std::isalnum(ch) || ch == '_' || ch == '.';
     };
     const auto waveBit = [](std::string_view name) -> unsigned {
-        if (name.size() == 2 && (name[0] == 'w' || name[0] == 'W') &&
-            name[1] >= '1' && name[1] <= '8')
-            return 1u << (name[1] - '1');
-        return 0;
+        if (name.size() < 2 || name.size() > 3 || (name[0] != 'w' && name[0] != 'W') ||
+            name[1] < '1' || name[1] > '9')
+            return 0;
+        unsigned index = name[1] - '0';
+        if (name.size() == 3)
+        {
+            if (name[2] < '0' || name[2] > '9')
+                return 0;
+            index = index * 10 + (name[2] - '0');
+        }
+        return index <= 16 ? 1u << (index - 1) : 0;
     };
 
     unsigned result = 0;
@@ -49,9 +56,12 @@ inline unsigned FindLocalWaveVariables(std::string_view code)
             const auto lhs = code.find_first_not_of(whitespace, next + 1);
             if (lhs == code.npos || code.size() - lhs < 3)
                 continue;
-            const auto comma = code.find_first_not_of(whitespace, lhs + 2);
+            auto end = lhs;
+            while (end < code.size() && isNameChar(code[end]))
+                ++end;
+            const auto comma = code.find_first_not_of(whitespace, end);
             if (comma != code.npos && code[comma] == ',')
-                result |= waveBit(code.substr(lhs, 2));
+                result |= waveBit(code.substr(lhs, end - lhs));
         }
     }
     return result;
