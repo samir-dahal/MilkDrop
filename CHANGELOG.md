@@ -4,6 +4,10 @@ All notable changes to this app. Versions follow [Semantic Versioning](https://s
 
 ## [Unreleased]
 
+### Fixed
+
+- Preserve the outgoing pixel when custom HLSL transitions leave `ret` unassigned, matching BeatDrop and the Transition Editor while retaining intentional black output.
+
 ## [3.0.1] - 2026-12-26
 
 ### Fixed

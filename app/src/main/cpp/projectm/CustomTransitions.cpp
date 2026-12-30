@@ -98,10 +98,9 @@ float4 bdTransition(float4 pixel : SV_Position) : SV_Target0
 {
     float2 fragCoord = float2(pixel.x, bdTexsize.y - pixel.y);
     float2 uv = fragCoord * bdTexsize.zw;
-    if (progressLinear <= 0.0)
-        return float4(tex2D(mainOld, uv).rgb, 1.0);
-    float3 ret = float3(0.0, 0.0, 0.0);
-    bdTransitionBody(uv, fragCoord, ret);
+    float3 ret = tex2D(mainOld, uv).rgb;
+    if (progressLinear > 0.0)
+        bdTransitionBody(uv, fragCoord, ret);
     return float4(ret, 1.0);
 }
 )hlsl";

@@ -8,7 +8,7 @@ On Android, MilkDrop compiles custom shaders in a shared OpenGL ES context on a 
 
 ## File format
 
-Save the file as plain text with the `.bdtrans` extension. Optional metadata goes above the `code:` line. Everything below that line is HLSL, including helper functions and the `shader_body` entry point. Assign the output RGB to `ret`.
+Save the file as plain text with the `.bdtrans` extension. Optional metadata goes above the `code:` line. Everything below that line is HLSL, including helper functions and the `shader_body` entry point. Each pixel starts with `ret = tex2D(mainOld, uv).rgb`. Assign the output RGB to `ret` to replace it. Conditional branches that leave `ret` unassigned preserve the outgoing pixel. Use `ret = 0.0;` for intentional black output. At zero progress, MilkDrop shows the outgoing image without running the transition body.
 
 ```hlsl
 name: Crossfade
